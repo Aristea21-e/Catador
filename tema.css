@@ -443,3 +443,37 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
 .desc-chip.hijo.sel { border-style: solid; background: var(--accent-soft); }
 .desc-nom { overflow-wrap: break-word; max-width: 100%; padding: 0 2px; }
 .desc-nota { font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.2; }
+
+/* Atributos CVA: opciones desplegadas debajo del atributo */
+.desc-subpanel { grid-column: 1 / -1; padding: 8px 10px 10px; border-radius: 12px; background: var(--accent-soft); }
+.desc-subpanel .desc-nivel { margin: 2px 0 8px; color: var(--accent-ink); }
+.desc-subpanel .desc-chip.hijo { background: var(--surface); }
+.desc-subpanel .desc-chip.hijo.sel { background: #f6eefb; }
+
+/* Termómetro 1–15 por zonas: bajo amarillo, medio ámbar, alto rojo */
+.termo.t15 .termo-tubo { background: linear-gradient(90deg, #fde68a 0%, #facc15 33.2%, #fbbf24 33.4%, #f59e0b 66.5%, #f87171 66.7%, #dc2626 100%); }
+.termo.t15 .termo-bulbo.on.z1 { background: #facc15; box-shadow: 0 0 0 1.5px #eab308; }
+.termo.t15 .termo-bulbo.on.z2 { background: #f59e0b; box-shadow: 0 0 0 1.5px #d97706; }
+.termo.t15 .termo-bulbo.on.z3 { background: #ef4444; box-shadow: 0 0 0 1.5px #dc2626; }
+.termo-marca.z1 { border-color: #ca8a04; }
+.termo-marca.z2 { border-color: #d97706; }
+.termo-marca.z3 { border-color: #dc2626; }
+.termo-nums button.z1 { color: #a16207; }
+.termo-nums button.z2 { color: #b45309; }
+.termo-nums button.z3 { color: #b91c1c; }
+.termo-nums button.z1.sel { background: #facc15; border-color: #eab308; color: #3b2f00; }
+.termo-nums button.z2.sel { background: #f59e0b; border-color: #d97706; color: #fff; }
+.termo-nums button.z3.sel { background: #dc2626; border-color: #dc2626; color: #fff; }
+@media (hover: none) {
+  .termo-nums button.z1.sel:hover { background: #facc15; border-color: #eab308; color: #3b2f00; }
+  .termo-nums button.z2.sel:hover { background: #f59e0b; border-color: #d97706; color: #fff; }
+  .termo-nums button.z3.sel:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
+}
+.termo-zonas { display: flex; gap: 4px; margin: 6px 0 0 20px; }
+.termo-zonas span { flex: 1; padding-top: 5px; border-top: 5px solid; border-radius: 2px; text-align: center; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.termo-zonas .z1 { border-color: #facc15; color: #a16207; }
+.termo-zonas .z2 { border-color: #f59e0b; color: #b45309; }
+.termo-zonas .z3 { border-color: #dc2626; color: #b91c1c; }
+.ev-cab b.z1 { background: #facc15; color: #3b2f00; }
+.ev-cab b.z2 { background: #f59e0b; color: #fff; }
+.ev-cab b.z3 { background: #dc2626; color: #fff; }

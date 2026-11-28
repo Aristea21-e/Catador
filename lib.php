@@ -127,7 +127,7 @@ function cva_leer_evaluaciones() {
 }
 
 // Formatos de evaluación que el admin elige al crear la tarea.
-const CVA_FORMATOS = ['9' => 'SCA Coffee Value Assessment Affective Score Calculator (1–9)', '15' => 'SCA Coffee Value Assessment (1–15)'];
+const CVA_FORMATOS = ['9' => 'SCA Score Calculator (1–9)', '15' => 'Descriptive Form (1–15)'];
 function cva_escala($tarea) { return (($tarea['formato'] ?? '9') === '15') ? 15 : 9; }
 
 // Mismo cálculo que la página: 0.65625 × suma + 52.75 − 2 × no uniformes − 4 × defectuosas, redondeo a 0.25.

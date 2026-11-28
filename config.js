@@ -86,7 +86,7 @@
 
   /* Mesa abierta, tazas de cada muestra y primera muestra sin terminar */
   function mesaActual() { return TAREA && config.clave ? buscar(config.mesa) : null; }
-  var FORMATOS = { "9": "SCA Coffee Value Assessment Affective Score Calculator (1–9)", "15": "SCA Coffee Value Assessment (1–15)" };
+  var FORMATOS = { "9": "SCA Score Calculator (1–9)", "15": "Descriptive Form (1–15)" };
   function escalaDe(t) { return t && t.formato === "15" ? 15 : 9; }
   window.cvaEscala = function () { return escalaDe(TAREA); };
   window.cvaTazas = function (i) { var m = mesaActual(); return m && m.tazas[i] ? m.tazas[i] : 5; };
@@ -159,7 +159,7 @@
     html += '<div class="samples">' + ACTIVAS.map(function (t) {
       var a = avanceTarea(t);
       return '<button type="button" class="sample tarea-card" data-tarea="' + esc2(t.id) + '">' +
-        '<div class="top"><span class="pill tarea-tipo">' + esc2(t.tipo) + '</span><span class="tag escala">Escala 1–' + escalaDe(t) + '</span></div>' +
+        '<div class="top"><span class="pill tarea-tipo">' + esc2(t.tipo) + '</span><span class="tag escala">' + FORMATOS[escalaDe(t) === 15 ? "15" : "9"] + '</span></div>' +
         '<div class="val" style="font-size:20px;line-height:1.2">' + (esc2(t.detalle) || esc2(t.tipo)) + '</div>' +
         '<div class="desc">Registrada el ' + esc2(fecha(t.creada)) + '</div>' +
         '<div class="meta">' + a.total + ' mesa' + (a.total === 1 ? "" : "s") + (a.ok ? ' · ' + a.ok + ' evaluada' + (a.ok === 1 ? "" : "s") : "") + (a.va ? ' · ' + a.va + ' en proceso' : "") + '</div></button>';
@@ -264,7 +264,7 @@
   function pintarCinta() {
     cinta.innerHTML = TAREA
       ? '<span class="pill">' + esc2(TAREA.tipo) + '</span><b style="color:var(--ink)">' + esc2(TAREA.detalle || "") + '</b>' +
-        '<span class="tag escala" title="' + esc2(FORMATOS[escalaDe(TAREA) === 15 ? "15" : "9"]) + '">Escala 1–' + escalaDe(TAREA) + '</span>' +
+        '<span class="tag escala">' + FORMATOS[escalaDe(TAREA) === 15 ? "15" : "9"] + '</span>' +
         '<span>Registrada el ' + esc2(fecha(TAREA.creada)) + '</span>' +
         (ADMIN && !TAREA.activa ? '<span class="tag">NO ACTIVA · los catadores no la ven</span>' : "")
       : "";
@@ -368,7 +368,7 @@
       '  <div class="field"><label for="t-tipo">Tipo de tarea</label><select id="t-tipo" style="font:15px var(--body);padding:9px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">' +
       TIPOS.map(function (t) { return '<option>' + t + '</option>'; }).join("") + '</select></div>' +
       '  <div class="field"><label for="t-formato">Formato de evaluación</label><select id="t-formato" style="font:15px var(--body);padding:9px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">' +
-      '<option value="9">SCA CVA Affective (1–9)</option><option value="15">SCA CVA (1–15)</option></select>' +
+      '<option value="9">SCA Score Calculator (1–9)</option><option value="15">Descriptive Form (1–15)</option></select>' +
       '<small id="t-formato-ayuda">' + FORMATOS["9"] + '. Se elige al crear la tarea y no cambia después.</small></div>' +
       '  <div class="field"><label for="t-detalle">Descripción</label><input id="t-detalle" type="text" maxlength="120" placeholder="Ej. Catación de lotes de Jaén"><small id="t-ayuda">Opcional. Obligatoria si eliges OTRO.</small></div>' +
       '</div><div class="presets"><button type="button" class="primary" id="t-crear">Crear tarea</button></div>' +
@@ -484,7 +484,7 @@
       document.getElementById("t-lista").innerHTML = TAREAS.length ? TAREAS.map(function (t) {
         var sel = TAREA && t.id === TAREA.id;
         var n = (t.mesas || []).length;
-        return '<tr' + (sel ? ' class="avg"' : "") + '><td><b>' + esc2(t.tipo) + '</b> <span class="tag escala">1–' + escalaDe(t) + '</span>' + (t.detalle ? '<br><span style="color:var(--muted);white-space:normal">' + esc2(t.detalle) + '</span>' : "") + '</td>' +
+        return '<tr' + (sel ? ' class="avg"' : "") + '><td><b>' + esc2(t.tipo) + '</b> <span class="tag escala">' + FORMATOS[escalaDe(t) === 15 ? "15" : "9"] + '</span>' + (t.detalle ? '<br><span style="color:var(--muted);white-space:normal">' + esc2(t.detalle) + '</span>' : "") + '</td>' +
           '<td style="text-align:left">' + esc2(fecha(t.creada)) + '</td>' +
           '<td style="text-align:left">' + n + '</td>' +
           '<td style="text-align:left">' + (t.activa ? '<span class="pill">Activa</span>' : '<span style="color:var(--muted)">Inactiva</span>') + '</td>' +
@@ -780,7 +780,7 @@
     if (ADMIN) { location.href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id); msg.textContent = "Descargando el archivo para Excel con todas las evaluaciones."; return; }
     var cab = ["Tarea", "Mesa", "Muestra", "Café"].concat(CRITERIA.map(function (c) { return c.es; }),
       ["Tazas", "No uniformes", "Defectuosas", "Puntaje", "Nivel de tueste", "Fragancia (enzimáticos)", "Aroma (caramelizados)", "Sabor (destilación seca)", "Post gusto (sabores básicos)", "Acidez", "Cuerpo",
-        "Fragancia y aroma (CVA)", "Sabor y post gusto (CVA)", "Acidez (CVA)", "Sensación en boca (CVA)"]);
+        "Fragancia y aroma (Descriptive Form)", "Sabor y post gusto (Descriptive Form)", "Acidez (Descriptive Form)", "Sensación en boca (Descriptive Form)"]);
     var filas = [cab.join("\t")];
     datosResumen().forEach(function (x) {
       if (x.score === null) return;

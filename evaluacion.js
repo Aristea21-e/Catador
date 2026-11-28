@@ -40,13 +40,13 @@
     4: { k: "ac", titulo: "Tipo de acidez", max: 1, tipo: "lista", lista: ACIDEZ },
     6: { k: "bo", titulo: "Cuerpo", max: 2, tipo: "lista", lista: CUERPO }
   };
-  /* Atributos de la hoja SCA CVA descriptiva (solo formato 1–15), en el mismo orden del formulario */
+  /* Atributos de la hoja Descriptive Form (solo formato 1–15), en el mismo orden del formulario */
   var CVA_ATRIB = [
     ["Floral", "🌸"],
     ["Frutal", "🍓", [["Bayas", "🫐"], ["Fruta seca", "🍇"], ["Cítricos", "🍊"]]],
     ["Ácido/fermentado", "🧪", [["Ácido", "🍋"], ["Fermentado", "🍷"]]],
     ["Verde/vegetal", "🌿"],
-    ["Otros", "❔", [["Químico", "⚗️"], ["Humedad/terroso", "🍄"], ["Papel", "📄"]]],
+    ["Otros", "🗂️", [["Químico", "⚗️"], ["Humedad/terroso", "🍄"], ["Papel", "📄"]]],
     ["Tostado", "🔥"],
     ["Nueces/cacao", "🌰", [["Nueces", "🥜"], ["Cacao", "🍫"]]],
     ["Especiado", "🌶️"],
@@ -56,11 +56,13 @@
   var CVA_BOCA = [["Áspera", "🪨", [], "arenosa, calcárea"], ["Aceitosa", "🫒"], ["Suave", "🎀", [], "aterciopelada, sedosa, almibarada"], ["Secante", "🍵"], ["Metálica", "🔩"]];
   // Grupos extra que van debajo de los existentes cuando la tarea usa la escala 1–15
   var EXTRA15 = {
-    1: { k: "fc", titulo: "Fragancia y aroma · Atributos CVA", max: 5, tipo: "cva", lista: CVA_ATRIB },
-    3: { k: "sc", titulo: "Sabor y post gusto · Atributos CVA", max: 5, tipo: "cva", lista: CVA_ATRIB },
-    4: { k: "ax", titulo: "Acidez · CVA", max: 1, tipo: "cva", lista: CVA_ACIDEZ },
-    6: { k: "mc", titulo: "Sensación en boca · CVA", max: 2, tipo: "cva", lista: CVA_BOCA }
+    1: { k: "fc", titulo: "Fragancia y aroma · Descriptive Form", max: 5, tipo: "cva", lista: CVA_ATRIB },
+    3: { k: "sc", titulo: "Sabor y post gusto · Descriptive Form", max: 5, tipo: "cva", lista: CVA_ATRIB },
+    4: { k: "ax", titulo: "Acidez · Descriptive Form", max: 1, tipo: "cva", lista: CVA_ACIDEZ },
+    6: { k: "mc", titulo: "Sensación en boca · Descriptive Form", max: 2, tipo: "cva", lista: CVA_BOCA }
   };
+  var HIJOS = {}; // atributo -> sus opciones
+  CVA_ATRIB.forEach(function (d) { if (d[2] && d[2].length) HIJOS[d[0]] = d[2].map(function (h) { return h[0]; }); });
   function grupoPorK(k) {
     var todos = Object.keys(GRUPOS).map(function (i) { return GRUPOS[i]; }).concat(Object.keys(EXTRA15).map(function (i) { return EXTRA15[i]; }));
     return todos.filter(function (g) { return g.k === k; })[0];
@@ -170,17 +172,21 @@
 
   function escala() { return window.cvaEscala ? window.cvaEscala() : 9; }
   function a9(v, max) { return max === 9 ? v : 1 + (v - 1) * 8 / (max - 1); } // nota equivalente en 1–9
+  function zona(n) { return n <= 5 ? "z1" : n <= 10 ? "z2" : "z3"; } // escala 1–15: bajo, medio, alto
   function termometro(i, v) {
     var max = escala(), pct = v ? v / max * 100 : 0;
     var nums = []; for (var n = 1; n <= max; n++) nums.push(n);
-    return '<div class="termo" role="slider" tabindex="0" data-i="' + i + '" aria-label="' + e2(CRITERIA[i].es) + '" aria-valuemin="1" aria-valuemax="' + max + '" aria-valuenow="' + (v || "") + '"' + (v ? "" : ' aria-valuetext="Sin calificar"') + '>' +
-      '<span class="termo-bulbo' + (v ? " on" : "") + '"></span>' +
+    return '<div class="termo' + (max === 15 ? " t15" : "") + '" role="slider" tabindex="0" data-i="' + i + '" aria-label="' + e2(CRITERIA[i].es) + '" aria-valuemin="1" aria-valuemax="' + max + '" aria-valuenow="' + (v || "") + '"' + (v ? "" : ' aria-valuetext="Sin calificar"') + '>' +
+      '<span class="termo-bulbo' + (v ? " on" : "") + (max === 15 && v ? " " + zona(v) : "") + '"></span>' +
       '<span class="termo-tubo"><span class="termo-tapa" style="left:' + pct + '%"></span>' +
-      (v ? '<span class="termo-marca" style="left:' + pct + '%"></span>' : "") + '</span></div>' +
+      (v ? '<span class="termo-marca' + (max === 15 ? " " + zona(v) : "") + '" style="left:' + pct + '%"></span>' : "") + '</span></div>' +
       '<div class="termo-nums n' + max + '">' + nums.map(function (n) {
-        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (n === v ? ' class="sel" aria-pressed="true"' : "") + '>' + n + '</button>';
+        var cls = (max === 15 ? zona(n) : "") + (n === v ? " sel" : "");
+        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : "") + (n === v ? ' aria-pressed="true"' : "") + '>' + n + '</button>';
       }).join("") + '</div>' +
-      '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>';
+      (max === 15
+        ? '<div class="termo-zonas"><span class="z1">Bajo · 1–5</span><span class="z2">Medio · 6–10</span><span class="z3">Alto · 11–15</span></div>'
+        : '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>');
   }
   function chip(nombre, icono, sel, neg, k, nota, sub) {
     return '<button type="button" class="desc-chip' + (sel ? " sel" : "") + (neg ? " neg" : "") + (sub ? " hijo" : "") + '" data-k="' + k + '" data-d="' + e2(nombre) + '" aria-pressed="' + (sel ? "true" : "false") + '">' +
@@ -209,17 +215,15 @@
     var html = '<details class="desc-grupo"' + (elegidos.length ? "" : "") + '><summary><span class="desc-tit">' + e2(G.titulo) + '</span>' +
       '<span class="desc-cuenta">' + cuenta + '</span>' +
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
-    if (G.tipo === "cva") { // como en la hoja: cada atributo y, si tiene, sus detalles
-      var sueltos = [];
-      var volcar = function () { if (sueltos.length) { html += '<div class="desc-chips">' + sueltos.join("") + '</div>'; sueltos = []; } };
-      G.lista.forEach(function (d) {
-        var c = chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k, d[3]);
-        if (!d[2] || !d[2].length) { sueltos.push(c); return; }
-        volcar();
-        html += '<p class="desc-nivel">' + e2(d[0]) + '</p><div class="desc-chips">' + c +
-          d[2].map(function (h) { return chip(h[0], h[1], elegidos.indexOf(h[0]) >= 0, false, G.k, null, true); }).join("") + '</div>';
-      });
-      volcar();
+    if (G.tipo === "cva") { // como en la hoja: al tocar un atributo con opciones, se despliegan debajo
+      html += '<div class="desc-chips">' + G.lista.map(function (d) {
+        var hijos = d[2] || [], on = elegidos.indexOf(d[0]) >= 0;
+        var abierto = hijos.length && (on || hijos.some(function (h) { return elegidos.indexOf(h[0]) >= 0; }));
+        var c = chip(d[0], d[1], on, false, G.k, hijos.length ? (abierto ? "Opciones abajo ▾" : "Toca para ver opciones") : d[3]);
+        if (!abierto) return c;
+        return c + '<div class="desc-subpanel"><p class="desc-nivel">' + e2(d[0]) + ': elige las que apliquen</p><div class="desc-chips">' +
+          hijos.map(function (h) { return chip(h[0], h[1], elegidos.indexOf(h[0]) >= 0, false, G.k, null, true); }).join("") + '</div></div>';
+      }).join("") + '</div>';
     } else if (G.tipo === "familia") {
       AROMAS[G.fam].niveles.forEach(function (n) {
         html += '<p class="desc-nivel">' + e2(n[0]) + '</p><div class="desc-chips">' +
@@ -243,7 +247,7 @@
       : '<div class="ev-quien"><span>Catador: <b>' + e2(yo.nombre) + '</b></span><button type="button" class="ev-link" id="ev-nom-cambiar">Cambiar</button></div>';
     var html = quien + '<h2>Evaluación de la muestra</h2>' +
       '<p class="sub">Califica una sola vez el café de esta muestra. ' + (escala() === 15
-        ? 'Escala SCA Coffee Value Assessment: 1 bajo · 8 medio · 15 alto.'
+        ? 'Descriptive Form: bajo 1–5 · medio 6–10 · alto 11–15.'
         : '1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.') + '</p>' +
       '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(estado.txt) + '</p>' +
       '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>' +
@@ -297,7 +301,10 @@
     if (b.dataset.d) {
       var lista = e.d[b.dataset.k], max = grupoPorK(b.dataset.k).max;
       var pos = lista.indexOf(b.dataset.d);
-      if (pos >= 0) lista.splice(pos, 1);
+      if (pos >= 0) {
+        lista.splice(pos, 1);
+        (HIJOS[b.dataset.d] || []).forEach(function (h) { var j = lista.indexOf(h); if (j >= 0) lista.splice(j, 1); }); // al quitar el atributo se quitan sus opciones
+      }
       else if (max === 1) { lista.length = 0; lista.push(b.dataset.d); }
       else if (lista.length < max) lista.push(b.dataset.d);
       else { aviso2("Puedes elegir hasta " + max + ". Quita uno para cambiarlo."); return; }
