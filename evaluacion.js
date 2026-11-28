@@ -5,8 +5,9 @@
      como termómetros (de Bajo a Alto).
    - Las tazas de la mesa solo se marcan: Uniforme, No uniforme (−2) o
      Defectuosa (−4).
-   - Descriptores con ícono: fragancia/aroma y sabor/retrogusto (hasta 5),
-     tipo de acidez (uno) y cuerpo (hasta 2).
+   - Descriptores con ícono: fragancia → enzimáticos, aroma →
+     caramelizados, sabor → destilación seca (hasta 5 cada uno), tipo de
+     acidez (uno) y cuerpo (hasta 2).
    - Internamente se generan las tazas con las mismas notas, así el
      cálculo original del puntaje no cambia.
    ===================================================================== */
@@ -30,13 +31,14 @@
                 ["Astringente", "🍵", 1], ["Áspero", "🪨", 1], ["Arenoso", "🏖️", 1], ["Grumoso", "🥣", 1]];
   // Grupo de descriptores que va después de cada criterio (índice en CRITERIA)
   var GRUPOS = {
-    1: { k: "fa", titulo: "Descriptores de fragancia y aroma", max: 5, tipo: "aromas" },
-    3: { k: "sa", titulo: "Descriptores de sabor y retrogusto", max: 5, tipo: "aromas" },
+    0: { k: "fr", titulo: "Fragancia · Enzimáticos", max: 5, tipo: "familia", fam: 0 },
+    1: { k: "ar", titulo: "Aroma · Caramelizados", max: 5, tipo: "familia", fam: 1 },
+    2: { k: "sa", titulo: "Sabor · Destilación seca", max: 5, tipo: "familia", fam: 2 },
     4: { k: "ac", titulo: "Tipo de acidez", max: 1, tipo: "lista", lista: ACIDEZ },
     6: { k: "bo", titulo: "Cuerpo", max: 2, tipo: "lista", lista: CUERPO }
   };
-  var ICONO = {};
-  AROMAS.forEach(function (g) { g.niveles.forEach(function (n) { n[1].forEach(function (d) { ICONO[d[0]] = d[1]; }); }); });
+  var ICONO = {}, FAMILIA = {};
+  AROMAS.forEach(function (g, f) { g.niveles.forEach(function (n) { n[1].forEach(function (d) { ICONO[d[0]] = d[1]; FAMILIA[d[0]] = f; }); }); });
   ACIDEZ.concat(CUERPO).forEach(function (d) { ICONO[d[0]] = d[1]; });
   window.CVA_ICONO = ICONO;
 
@@ -46,12 +48,17 @@
   function ev(s) {
     if (!s.ev) {
       var c0 = s.cups[0];
-      s.ev = { r: c0 ? c0.r.slice() : Array(8).fill(null), tz: s.cups.map(function (c) { return c.def ? 2 : c.nu ? 1 : 0; }), d: { fa: [], sa: [], ac: [], bo: [] } };
+      s.ev = { r: c0 ? c0.r.slice() : Array(8).fill(null), tz: s.cups.map(function (c) { return c.def ? 2 : c.nu ? 1 : 0; }), d: {} };
+    }
+    if (s.ev.d.fa) { // formato anterior: se reparte cada descriptor en su familia
+      var viejos = s.ev.d.fa.concat(s.ev.d.sa || []);
+      s.ev.d = { fr: [], ar: [], sa: [], ac: s.ev.d.ac || [], bo: s.ev.d.bo || [] };
+      viejos.forEach(function (d) { var k = ["fr", "ar", "sa"][FAMILIA[d]]; if (k && s.ev.d[k].indexOf(d) < 0 && s.ev.d[k].length < 5) s.ev.d[k].push(d); });
     }
     var n = MAX_CUPS;
     while (s.ev.tz.length < n) s.ev.tz.push(0);
     s.ev.tz.length = n;
-    ["fa", "sa", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
+    ["fr", "ar", "sa", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
     return s.ev;
   }
   function completa(e) { return e.r.every(function (v) { return v >= 1 && v <= 9; }); }
@@ -94,14 +101,10 @@
     var html = '<details class="desc-grupo"' + (elegidos.length ? "" : "") + '><summary><span class="desc-tit">' + e2(G.titulo) + '</span>' +
       '<span class="desc-cuenta">' + cuenta + '</span>' +
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
-    if (G.tipo === "aromas") {
-      AROMAS.forEach(function (fam) {
-        html += '<div class="desc-fam"><h4>' + e2(fam.g) + '</h4>';
-        fam.niveles.forEach(function (n) {
-          html += '<p class="desc-nivel">' + e2(n[0]) + '</p><div class="desc-chips">' +
-            n[1].map(function (d) { return chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k); }).join("") + '</div>';
-        });
-        html += '</div>';
+    if (G.tipo === "familia") {
+      AROMAS[G.fam].niveles.forEach(function (n) {
+        html += '<p class="desc-nivel">' + e2(n[0]) + '</p><div class="desc-chips">' +
+          n[1].map(function (d) { return chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k); }).join("") + '</div>';
       });
     } else {
       var pos = G.lista.filter(function (d) { return !d[2]; }), neg = G.lista.filter(function (d) { return d[2]; });
@@ -209,6 +212,6 @@
   if (!document.getElementById("view-detail").hidden) openDetail();
   window.cvaEvTexto = function (s) { // para exportar a Excel
     var e = ev(s);
-    return { fa: e.d.fa.join(", "), sa: e.d.sa.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
+    return { fr: e.d.fr.join(", "), ar: e.d.ar.join(", "), sa: e.d.sa.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
   };
 })(window.CVA_ADMIN);
