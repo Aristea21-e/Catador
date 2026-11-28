@@ -436,3 +436,10 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
   /* Admin en pantalla ancha: datos de la tarea en tres columnas parejas */
   #view-config .card .cfg-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Atributos CVA: detalles de cada atributo y aclaraciones */
+.desc-chip.hijo { border-style: dashed; background: #fdfbfe; }
+.desc-chip.hijo .desc-ico { font-size: 24px; }
+.desc-chip.hijo.sel { border-style: solid; background: var(--accent-soft); }
+.desc-nom { overflow-wrap: break-word; max-width: 100%; padding: 0 2px; }
+.desc-nota { font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.2; }

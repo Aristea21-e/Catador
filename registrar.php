@@ -41,7 +41,7 @@ $tz = array_slice(array_map('intval', is_array($ev['tz'] ?? null) ? $ev['tz'] : 
 while (count($tz) < $nTazas) $tz[] = 0;
 foreach ($tz as $t) if ($t < 0 || $t > 2) falla('Estado de taza inválido');
 $desc = [];
-foreach (['tu', 'fr', 'ar', 'sa', 'pg', 'ac', 'bo'] as $k) {
+foreach (['tu', 'fr', 'ar', 'sa', 'pg', 'ac', 'bo', 'fc', 'sc', 'ax', 'mc'] as $k) {
     $lista = is_array($ev['d'][$k] ?? null) ? $ev['d'][$k] : [];
     $desc[$k] = array_values(array_slice(array_map(function ($x) { return mb_substr((string) $x, 0, 40); }, $lista), 0, 5));
 }

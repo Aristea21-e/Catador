@@ -40,10 +40,36 @@
     4: { k: "ac", titulo: "Tipo de acidez", max: 1, tipo: "lista", lista: ACIDEZ },
     6: { k: "bo", titulo: "Cuerpo", max: 2, tipo: "lista", lista: CUERPO }
   };
+  /* Atributos de la hoja SCA CVA descriptiva (solo formato 1–15), en el mismo orden del formulario */
+  var CVA_ATRIB = [
+    ["Floral", "🌸"],
+    ["Frutal", "🍓", [["Bayas", "🫐"], ["Fruta seca", "🍇"], ["Cítricos", "🍊"]]],
+    ["Ácido/fermentado", "🧪", [["Ácido", "🍋"], ["Fermentado", "🍷"]]],
+    ["Verde/vegetal", "🌿"],
+    ["Otros", "❔", [["Químico", "⚗️"], ["Humedad/terroso", "🍄"], ["Papel", "📄"]]],
+    ["Tostado", "🔥"],
+    ["Nueces/cacao", "🌰", [["Nueces", "🥜"], ["Cacao", "🍫"]]],
+    ["Especiado", "🌶️"],
+    ["Dulce", "🍬", [["Vainilla/vainillina", "🍦"], ["Azúcar morena", "🍮"]]]
+  ];
+  var CVA_ACIDEZ = [["Acidez seca", "🌾", [], "herbácea, a pasto, punzante"], ["Acidez dulce", "🍊", [], "jugosa, frutal, brillante"]];
+  var CVA_BOCA = [["Áspera", "🪨", [], "arenosa, calcárea"], ["Aceitosa", "🫒"], ["Suave", "🎀", [], "aterciopelada, sedosa, almibarada"], ["Secante", "🍵"], ["Metálica", "🔩"]];
+  // Grupos extra que van debajo de los existentes cuando la tarea usa la escala 1–15
+  var EXTRA15 = {
+    1: { k: "fc", titulo: "Fragancia y aroma · Atributos CVA", max: 5, tipo: "cva", lista: CVA_ATRIB },
+    3: { k: "sc", titulo: "Sabor y post gusto · Atributos CVA", max: 5, tipo: "cva", lista: CVA_ATRIB },
+    4: { k: "ax", titulo: "Acidez · CVA", max: 1, tipo: "cva", lista: CVA_ACIDEZ },
+    6: { k: "mc", titulo: "Sensación en boca · CVA", max: 2, tipo: "cva", lista: CVA_BOCA }
+  };
+  function grupoPorK(k) {
+    var todos = Object.keys(GRUPOS).map(function (i) { return GRUPOS[i]; }).concat(Object.keys(EXTRA15).map(function (i) { return EXTRA15[i]; }));
+    return todos.filter(function (g) { return g.k === k; })[0];
+  }
   var ICONO = {}, FAMILIA = {};
   AROMAS.forEach(function (g, f) { g.niveles.forEach(function (n) { n[1].forEach(function (d) { ICONO[d[0]] = d[1]; FAMILIA[d[0]] = f; }); }); });
   ACIDEZ.concat(CUERPO).forEach(function (d) { ICONO[d[0]] = d[1]; });
   BASICOS.forEach(function (d) { ICONO[d[0]] = d[1]; });
+  CVA_ATRIB.concat(CVA_ACIDEZ, CVA_BOCA).forEach(function (d) { if (!ICONO[d[0]]) ICONO[d[0]] = d[1]; (d[2] || []).forEach(function (h) { if (!ICONO[h[0]]) ICONO[h[0]] = h[1]; }); });
   window.CVA_ICONO = ICONO;
 
   function e2(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -63,7 +89,7 @@
     var n = window.cvaTazas && idx >= 0 ? window.cvaTazas(idx) : MAX_CUPS; // tazas de esta muestra
     while (s.ev.tz.length < n) s.ev.tz.push(0);
     s.ev.tz.length = n;
-    ["tu", "fr", "ar", "sa", "pg", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
+    ["tu", "fr", "ar", "sa", "pg", "ac", "bo", "fc", "sc", "ax", "mc"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
     return s.ev;
   }
   function completa(e) { var max = escala(); return e.r.every(function (v) { return v >= 1 && v <= max; }); }
@@ -156,9 +182,10 @@
       }).join("") + '</div>' +
       '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>';
   }
-  function chip(nombre, icono, sel, neg, k) {
-    return '<button type="button" class="desc-chip' + (sel ? " sel" : "") + (neg ? " neg" : "") + '" data-k="' + k + '" data-d="' + e2(nombre) + '" aria-pressed="' + (sel ? "true" : "false") + '">' +
-      '<span class="desc-ico" aria-hidden="true">' + icono + '</span><span class="desc-nom">' + e2(nombre) + '</span></button>';
+  function chip(nombre, icono, sel, neg, k, nota, sub) {
+    return '<button type="button" class="desc-chip' + (sel ? " sel" : "") + (neg ? " neg" : "") + (sub ? " hijo" : "") + '" data-k="' + k + '" data-d="' + e2(nombre) + '" aria-pressed="' + (sel ? "true" : "false") + '">' +
+      '<span class="desc-ico" aria-hidden="true">' + icono + '</span><span class="desc-nom">' + e2(nombre).replace(/\//g, "/<wbr>") + '</span>' +
+      (nota ? '<span class="desc-nota">' + e2(nota) + '</span>' : "") + '</button>';
   }
   /* Nivel de tueste (solo formato 1–15): descriptivo, no suma puntaje */
   var TUESTES = [["Claro", "#b9825e"], ["Medio claro", "#94573a"], ["Medio", "#7a3b20"], ["Medio oscuro", "#5a2812"], ["Oscuro", "#3a1a0c"]];
@@ -182,7 +209,18 @@
     var html = '<details class="desc-grupo"' + (elegidos.length ? "" : "") + '><summary><span class="desc-tit">' + e2(G.titulo) + '</span>' +
       '<span class="desc-cuenta">' + cuenta + '</span>' +
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
-    if (G.tipo === "familia") {
+    if (G.tipo === "cva") { // como en la hoja: cada atributo y, si tiene, sus detalles
+      var sueltos = [];
+      var volcar = function () { if (sueltos.length) { html += '<div class="desc-chips">' + sueltos.join("") + '</div>'; sueltos = []; } };
+      G.lista.forEach(function (d) {
+        var c = chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k, d[3]);
+        if (!d[2] || !d[2].length) { sueltos.push(c); return; }
+        volcar();
+        html += '<p class="desc-nivel">' + e2(d[0]) + '</p><div class="desc-chips">' + c +
+          d[2].map(function (h) { return chip(h[0], h[1], elegidos.indexOf(h[0]) >= 0, false, G.k, null, true); }).join("") + '</div>';
+      });
+      volcar();
+    } else if (G.tipo === "familia") {
       AROMAS[G.fam].niveles.forEach(function (n) {
         html += '<p class="desc-nivel">' + e2(n[0]) + '</p><div class="desc-chips">' +
           n[1].map(function (d) { return chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k); }).join("") + '</div>';
@@ -214,6 +252,7 @@
       var v = e.r[i];
       html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v || "—") + '</b></div>' + termometro(i, v) + '</div>';
       if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
+      if (escala() === 15 && EXTRA15[i]) html += grupo(EXTRA15[i], e);
     });
     html += '<div class="ev-tazas"><h3>Tazas de la muestra (' + e.tz.length + ')</h3>' +
       '<p class="sub">Elige el estado de cada taza. No uniforme resta 2 puntos y defectuosa resta 4.</p><div class="taza-lista">' +
@@ -256,7 +295,7 @@
     if (b.dataset.tueste) { e.d.tu = e.d.tu[0] === b.dataset.tueste ? [] : [b.dataset.tueste]; guardar(); return; }
     if (b.dataset.taza !== undefined) { var k = +b.dataset.taza, est = +b.dataset.est; if (e.tz[k] !== est) { e.tz[k] = est; guardar(); } return; }
     if (b.dataset.d) {
-      var lista = e.d[b.dataset.k], max = GRUPOS[Object.keys(GRUPOS).filter(function (g) { return GRUPOS[g].k === b.dataset.k; })[0]].max;
+      var lista = e.d[b.dataset.k], max = grupoPorK(b.dataset.k).max;
       var pos = lista.indexOf(b.dataset.d);
       if (pos >= 0) lista.splice(pos, 1);
       else if (max === 1) { lista.length = 0; lista.push(b.dataset.d); }
@@ -321,6 +360,6 @@
   if (!document.getElementById("view-detail").hidden) openDetail();
   window.cvaEvTexto = function (s) { // para exportar a Excel
     var e = ev(s);
-    return { tu: e.d.tu.join(", "), fr: e.d.fr.join(", "), ar: e.d.ar.join(", "), sa: e.d.sa.join(", "), pg: e.d.pg.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
+    return { fc: e.d.fc.join(", "), sc: e.d.sc.join(", "), ax: e.d.ax.join(", "), mc: e.d.mc.join(", "), tu: e.d.tu.join(", "), fr: e.d.fr.join(", "), ar: e.d.ar.join(", "), sa: e.d.sa.join(", "), pg: e.d.pg.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
   };
 })(window.CVA_ADMIN);
