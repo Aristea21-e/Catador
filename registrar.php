@@ -26,7 +26,9 @@ foreach (cva_tareas_activas(cva_leer_tareas()) as $t) if ($t['id'] === $tareaId)
 if (!$tarea) falla('La tarea ya no está activa');
 foreach ($tarea['mesas'] as $m) if ((string) $m['mesa'] === $mesaNum) $mesa = $m;
 if (!$mesa) falla('La mesa ya no existe en la tarea');
-$nTazas = (int) ($mesa['tazas'] ?? 5);
+$iMuestra = (int) ($in['muestra'] ?? 0);
+if ($iMuestra < 0 || $iMuestra >= count($mesa['muestras'])) falla('La muestra ya no existe en la mesa');
+$nTazas = cva_tazas_de($mesa, $iMuestra);
 
 $ev = $in['ev'] ?? null;
 if (!is_array($ev) || !is_array($ev['r'] ?? null) || count($ev['r']) !== 8) falla('Evaluación inválida');
@@ -49,13 +51,14 @@ $u = count(array_filter($tz, function ($t) { return $t === 1; }));
 $def = count(array_filter($tz, function ($t) { return $t === 2; }));
 $registro = [
     'tarea' => $tareaId, 'tipo' => $tarea['tipo'], 'detalle' => $tarea['detalle'],
-    'mesa' => $mesaNum, 'cafe' => (string) ($mesa['muestras'][0] ?? ''),
+    'mesa' => $mesaNum, 'muestra' => str_pad((string) ($iMuestra + 1), 3, '0', STR_PAD_LEFT), 'im' => $iMuestra,
+    'cafe' => (string) ($mesa['muestras'][$iMuestra] ?? ''),
     'catador' => $catador, 'nombre' => $nombre, 'actualizado' => date('c'),
     'r' => $r, 'tz' => $tz, 'd' => $desc, 'completa' => $completa,
     'no_uniformes' => $u, 'defectuosas' => $def,
     'puntaje' => $completa ? cva_puntaje($r, $u, $def) : null,
 ];
 cva_con_evaluaciones(function (&$todas) use ($registro) {
-    $todas[$registro['tarea'] . '|' . $registro['mesa'] . '|' . $registro['catador']] = $registro;
+    $todas[$registro['tarea'] . '|' . $registro['mesa'] . '|' . $registro['im'] . '|' . $registro['catador']] = $registro;
 });
 responder(200, ['ok' => true, 'actualizado' => $registro['actualizado'], 'puntaje' => $registro['puntaje']]);

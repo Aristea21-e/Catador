@@ -59,7 +59,8 @@
       s.ev.d = { fr: [], ar: [], sa: [], ac: s.ev.d.ac || [], bo: s.ev.d.bo || [] };
       viejos.forEach(function (d) { var k = ["fr", "ar", "sa"][FAMILIA[d]]; if (k && s.ev.d[k].indexOf(d) < 0 && s.ev.d[k].length < 5) s.ev.d[k].push(d); });
     }
-    var n = MAX_CUPS;
+    var idx = samples.indexOf(s);
+    var n = window.cvaTazas && idx >= 0 ? window.cvaTazas(idx) : MAX_CUPS; // tazas de esta muestra
     while (s.ev.tz.length < n) s.ev.tz.push(0);
     s.ev.tz.length = n;
     ["fr", "ar", "sa", "pg", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
@@ -87,9 +88,10 @@
   var pendientes = lsGet("cva-pendientes") || {}; // por tarea|mesa, por si se corta la señal
   var estado = { tipo: "", txt: "" }, temporizador = null, enviando = false;
   function programarEnvio(s) {
-    var k = config.clave; if (!k) return;
-    var partes = k.split("|");
-    pendientes[k] = { tarea: partes[0], mesa: partes.slice(1).join("|"), ev: JSON.parse(JSON.stringify(ev(s))) };
+    if (!config.clave) return;
+    var partes = config.clave.split("|"), im = samples.indexOf(s);
+    var k = config.clave + "#" + im;
+    pendientes[k] = { tarea: partes[0], mesa: partes.slice(1).join("|"), muestra: im, ev: JSON.parse(JSON.stringify(ev(s))) };
     lsSet("cva-pendientes", pendientes);
     clearTimeout(temporizador); temporizador = setTimeout(enviarPendientes, 700);
     ponerEstado("va", "Guardando…");
@@ -102,7 +104,7 @@
     var k = claves[0], p = pendientes[k];
     fetch("registrar.php", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tarea: p.tarea, mesa: p.mesa, catador: yo.id, nombre: yo.nombre, ev: p.ev })
+      body: JSON.stringify({ tarea: p.tarea, mesa: p.mesa, muestra: p.muestra || 0, catador: yo.id, nombre: yo.nombre, ev: p.ev })
     }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "Respuesta inválida del servidor" }; }); })
       .then(function (res) {
         enviando = false;
@@ -182,7 +184,7 @@
         '<button type="button" class="primary" id="ev-nom-ok">Guardar</button></div></div>'
       : '<div class="ev-quien"><span>Catador: <b>' + e2(yo.nombre) + '</b></span><button type="button" class="ev-link" id="ev-nom-cambiar">Cambiar</button></div>';
     var html = quien + '<h2>Evaluación de la muestra</h2>' +
-      '<p class="sub">Califica una sola vez el café de esta mesa. 1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.</p>' +
+      '<p class="sub">Califica una sola vez el café de esta muestra. 1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.</p>' +
       '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(estado.txt) + '</p>' +
       '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>';
     CRITERIA.forEach(function (cr, i) {
@@ -283,6 +285,8 @@
   var abrirOriginal = openDetail;
   openDetail = function () {
     var s = S(); ev(s); sincronizar(s);
+    MAX_CUPS = window.cvaTazas ? window.cvaTazas(current) : MAX_CUPS;
+    Array.prototype.forEach.call(document.querySelectorAll(".ui-max"), function (el) { el.textContent = MAX_CUPS; });
     abrirOriginal();
     pintar();
     var lleno = s.cups.length > 0;

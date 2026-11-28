@@ -3,7 +3,7 @@
    Los datos (contraseña cifrada y mesa) se guardan FUERA del repositorio,
    para que el despliegue desde GitHub nunca los borre ni los pise. */
 
-const CVA_MAX_MUESTRAS = 24;
+const CVA_MAX_MUESTRAS = 20;
 const CVA_MAX_MESAS = 100;
 const CVA_MAX_TAZAS = 10;
 const CVA_TIPOS = ['CLASE', 'EVALUACIÓN', 'INFORME', 'OTRO'];
@@ -130,6 +130,13 @@ function cva_leer_evaluaciones() {
 function cva_puntaje(array $r, int $u, int $def) {
     $exacto = 0.65625 * array_sum($r) + 52.75 - 2 * $u - 4 * $def;
     return round($exacto * 4) / 4;
+}
+
+// Tazas de cada muestra de una mesa (antes era un solo número para toda la mesa).
+function cva_tazas_de($mesa, $i) {
+    $t = $mesa['tazas'] ?? 5;
+    if (is_array($t)) $t = $t[$i] ?? 5;
+    return max(1, min(CVA_MAX_TAZAS, (int) $t));
 }
 
 function cva_sin_cache() {

@@ -7,8 +7,10 @@ if (!cva_es_admin()) { http_response_code(401); header('Content-Type: applicatio
 $tareaId = (string) ($_GET['tarea'] ?? '');
 $CRIT = ['Fragancia', 'Aroma', 'Sabor', 'Post gusto', 'Acidez', 'Dulzor', 'Sensación en boca', 'General'];
 $filas = array_values(array_filter(cva_leer_evaluaciones(), function ($e) use ($tareaId) { return $e['tarea'] === $tareaId; }));
+foreach ($filas as &$e) { if (!isset($e['muestra'])) { $e['muestra'] = '001'; $e['im'] = 0; } } // registros antiguos
+unset($e);
 usort($filas, function ($a, $b) {
-    return strnatcmp($a['mesa'], $b['mesa']) ?: strcmp(mb_strtolower($a['nombre']), mb_strtolower($b['nombre']));
+    return strnatcmp($a['mesa'], $b['mesa']) ?: strcmp($a['muestra'], $b['muestra']) ?: strcmp(mb_strtolower($a['nombre']), mb_strtolower($b['nombre']));
 });
 
 if (!empty($_GET['csv'])) {
@@ -17,12 +19,12 @@ if (!empty($_GET['csv'])) {
     header('Content-Disposition: attachment; filename="' . trim($nombreArchivo, '-') . '"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // para que Excel lea bien las tildes
-    fputcsv($out, array_merge(['Tarea', 'Mesa', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
+    fputcsv($out, array_merge(['Tarea', 'Mesa', 'Muestra', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
         'Fragancia (enzimáticos)', 'Aroma (caramelizados)', 'Sabor (destilación seca)', 'Post gusto (sabores básicos)', 'Acidez', 'Cuerpo', 'Actualizado']));
     foreach ($filas as $e) {
         $falta = count(array_filter($e['r'], function ($v) { return $v === null; }));
         fputcsv($out, array_merge(
-            [trim($e['tipo'] . ' ' . $e['detalle']), $e['mesa'], $e['cafe'], $e['nombre']],
+            [trim($e['tipo'] . ' ' . $e['detalle']), $e['mesa'], $e['muestra'], $e['cafe'], $e['nombre']],
             array_map(function ($v) { return $v === null ? '' : $v; }, $e['r']),
             [count($e['tz']), $e['no_uniformes'], $e['defectuosas'], $e['puntaje'] === null ? '' : number_format($e['puntaje'], 2, '.', ''),
              $e['completa'] ? 'Completa' : "Faltan $falta",

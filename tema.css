@@ -399,3 +399,14 @@ a.btn.primary:hover { background: var(--accent-ink); border-color: var(--accent-
 #mesas-lista .tarea-card::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='4' width='14' height='17' rx='2'/%3E%3Cpath d='M9 4V3h6v1M9 10h6M9 14h6M9 18h3'/%3E%3C/svg%3E"); }
 .volver-tareas { margin-bottom: 12px; }
 a.ui-cambiar { text-decoration: none; }
+
+/* Admin: muestras de la mesa (café y tazas de cada una) */
+.m-muestras { display: grid; gap: 8px; margin-top: 14px; }
+.m-fila { display: grid; grid-template-columns: 44px 1fr 110px; gap: 8px; align-items: center; }
+.m-cod { font-weight: 800; color: var(--accent); }
+.m-fila .m-cafe { font: 16px var(--body); min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); min-width: 0; }
+.m-tzl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.m-tzl input { width: 58px; font: 700 16px var(--body); min-height: 44px; padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); text-align: center; }
+.m-fila input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (max-width: 480px) { .m-fila { grid-template-columns: 38px 1fr; } .m-tzl { grid-column: 2; } }
+.mesa-tab.ok { padding-right: 28px; }

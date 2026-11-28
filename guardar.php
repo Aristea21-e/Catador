@@ -60,9 +60,15 @@ switch ($accion) {
             if (!is_array($muestras) || count($muestras) < 1 || count($muestras) > CVA_MAX_MUESTRAS)
                 falla("La mesa $num debe tener entre 1 y " . CVA_MAX_MUESTRAS . ' muestras');
             $vistas[$num] = true;
-            $tazas = (int) ($m['tazas'] ?? 5);
-            if ($tazas < 1 || $tazas > CVA_MAX_TAZAS) falla("La mesa $num debe tener entre 1 y " . CVA_MAX_TAZAS . ' tazas');
-            $limpias[] = ['mesa' => $num, 'muestras' => array_map(function ($x) { return mb_substr(trim((string) $x), 0, 80); }, array_values($muestras)), 'tazas' => $tazas];
+            $muestras = array_values($muestras);
+            $tz = $m['tazas'] ?? 5;
+            $tazas = [];
+            foreach ($muestras as $i => $_) {
+                $v = (int) (is_array($tz) ? ($tz[$i] ?? 5) : $tz);
+                if ($v < 1 || $v > CVA_MAX_TAZAS) falla("Mesa $num: cada muestra debe tener entre 1 y " . CVA_MAX_TAZAS . ' tazas');
+                $tazas[] = $v;
+            }
+            $limpias[] = ['mesa' => $num, 'muestras' => array_map(function ($x) { return mb_substr(trim((string) $x), 0, 80); }, $muestras), 'tazas' => $tazas];
         }
         if (!$limpias && !empty($d['tareas'][$idx]['activa'])) falla('La tarea activa debe tener al menos una mesa. Desactívala primero.');
         $d['tareas'][$idx]['mesas'] = $limpias;

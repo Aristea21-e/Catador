@@ -26,9 +26,11 @@
   function norm(m) {
     var names = (Array.isArray(m && m.muestras) ? m.muestras : []).slice(0, MAX_SAMPLES)
       .map(function (n) { return String(n == null ? "" : n); });
-    var tz = parseInt(m && m.tazas, 10);
-    return { mesa: String(m && m.mesa != null ? m.mesa : "").trim() || "—", muestras: names.length ? names : [""],
-             tazas: isNaN(tz) ? 5 : Math.min(10, Math.max(1, tz)) };
+    if (!names.length) names = [""];
+    var lim = function (v) { v = parseInt(v, 10); return isNaN(v) ? 5 : Math.min(10, Math.max(1, v)); };
+    var tz = m && m.tazas;
+    return { mesa: String(m && m.mesa != null ? m.mesa : "").trim() || "—", muestras: names,
+             tazas: names.map(function (_, i) { return lim(Array.isArray(tz) ? tz[i] : tz); }) };
   }
   function esc2(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fecha(iso) {
@@ -76,12 +78,25 @@
     m.muestras.forEach(function (n, i) { samples[i].desc = n; samples[i].example = false; });
     config = { mesa: m.mesa, count: m.muestras.length, configured: configured, sig: sig, clave: k };
     N_SAMPLES = m.muestras.length;
-    MAX_CUPS = m.tazas;
-    Array.prototype.forEach.call(document.querySelectorAll(".ui-max"), function (e) { e.textContent = m.tazas; });
+    MAX_CUPS = m.tazas[0];
     ls(K_ACTUAL, k);
     persist();
   }
   function salirDeMesa() { guardarActual(); samples = freshSamples(false); config = { mesa: "", count: 6, configured: false }; N_SAMPLES = 6; }
+
+  /* Mesa abierta, tazas de cada muestra y primera muestra sin terminar */
+  function mesaActual() { return TAREA && config.clave ? buscar(config.mesa) : null; }
+  window.cvaTazas = function (i) { var m = mesaActual(); return m && m.tazas[i] ? m.tazas[i] : 5; };
+  function irAMesa() {
+    var i = 0; while (i < N_SAMPLES - 1 && samples[i].cups && samples[i].cups.length) i++;
+    navigate("muestra-" + code(i));
+  }
+  function estadoMuestra(s0) {
+    if (!s0) return { tipo: "nada", txt: "Sin empezar" };
+    if (s0.cups && s0.cups.length) { var r = result(s0); return { tipo: "ok", txt: fmt(r.score), score: r.score }; }
+    var faltan = s0.ev ? s0.ev.r.filter(function (v) { return !(v >= 1); }).length : 8;
+    return faltan < 8 ? { tipo: "va", txt: "Faltan " + faltan } : { tipo: "nada", txt: "Sin empezar" };
+  }
 
   /* ---------- Vistas extra: elegir mesa y "sin tarea activa" ---------- */
   var elegir = false;
@@ -108,7 +123,7 @@
     if (bt) {
       if (bt.dataset.continuar) {
         var par = bt.dataset.continuar.split("|"), tc = buscarTarea(par[0]);
-        if (tc) { usarTarea(tc); var mc = buscar(par.slice(1).join("|")); if (mc) { entrar(mc, true); elegir = false; actualizarCambiar(); navigate("muestra-001"); return; } }
+        if (tc) { usarTarea(tc); var mc = buscar(par.slice(1).join("|")); if (mc) { entrar(mc, true); elegir = false; actualizarCambiar(); irAMesa(); return; } }
       }
       pasoTarea = bt.dataset.tarea || null;
       document.getElementById("mesa-busca").value = "";
@@ -118,7 +133,7 @@
     var t = ADMIN ? TAREA : buscarTarea(b.dataset.t); if (!t) return;
     if (!ADMIN) usarTarea(t);
     var m = buscar(b.dataset.mesa); if (!m) return;
-    entrar(m, true); elegir = false; actualizarCambiar(); navigate(N_SAMPLES === 1 && !ADMIN ? "muestra-001" : "inicio");
+    entrar(m, true); elegir = false; actualizarCambiar(); irAMesa();
   });
   function avanceTarea(t) {
     var ms = mesasDe(t), ok = 0, va = 0;
@@ -161,7 +176,7 @@
     document.getElementById("pick-p").textContent = "Toca la mesa en la que vas a catar. Puedes cambiarla después.";
     var grupos = [tSel];
     document.getElementById("mesas-lista").innerHTML = (ADMIN ? "" : '<button type="button" class="volver-tareas" data-volver="1">← Tareas activas</button>') + grupos.map(function (t) {
-      var mesas = mesasDe(t).filter(function (m) { return !q || m.mesa.toLowerCase().indexOf(q) === 0 || (m.muestras[0] || "").toLowerCase().indexOf(q) >= 0; });
+      var mesas = mesasDe(t).filter(function (m) { return !q || m.mesa.toLowerCase().indexOf(q) === 0 || m.muestras.join(" ").toLowerCase().indexOf(q) >= 0; });
       if (!mesas.length) return "";
       return '<section><div class="mesa-chip" style="margin:0 0 10px"><b>' + esc2(t.tipo) + '</b>' +
         '<span style="font-weight:600">' + esc2(t.detalle || "") + '</span>' +
@@ -173,9 +188,9 @@
           var nombres = m.muestras.filter(Boolean).slice(0, 3).join(" · ");
           return '<button type="button" class="sample" data-t="' + esc2(t.id) + '" data-mesa="' + esc2(m.mesa) + '">' +
             '<div class="top"><span class="code">Mesa ' + esc2(m.mesa) + '</span>' + (k === config.clave ? '<span class="pill">Actual</span>' : "") + '</div>' +
-            '<div class="val" style="font-size:20px;line-height:1.2">' + (esc2(nombres) || "Café sin nombre") + '</div>' +
-            '<div class="desc">' + m.tazas + ' taza' + (m.tazas > 1 ? "s" : "") + '</div>' +
-            '<div class="meta">' + (pr.tipo === "ok" ? "Evaluada · puntaje " + pr.txt : pr.tipo === "va" ? pr.txt + " criterios · continuar" : "Sin empezar") + '</div></button>';
+            '<div class="val" style="font-size:20px;line-height:1.2">' + (esc2(nombres) || "Cafés sin nombre") + (m.muestras.length > 3 ? "…" : "") + '</div>' +
+            '<div class="desc">' + m.muestras.length + ' muestra' + (m.muestras.length > 1 ? "s" : "") + '</div>' +
+            '<div class="meta">' + esc2(pr.meta) + '</div></button>';
         }).join("") + '</div></section>';
     }).join("");
   }
@@ -184,11 +199,18 @@
   function progreso(m, t) {
     var k = clave(m, t), g = ls(K_GUARDADAS) || {};
     var prev = k === config.clave ? { sig: config.sig, samples: samples } : g[k];
-    if (!prev || prev.sig !== firma(m, t) || !prev.samples || !prev.samples[0]) return { tipo: "nada", txt: "Sin empezar" };
-    var s0 = prev.samples[0];
-    if (s0.cups && s0.cups.length) { var r = result(s0); return { tipo: "ok", txt: fmt(r.score), score: r.score }; }
-    var faltan = s0.ev ? s0.ev.r.filter(function (v) { return !(v >= 1); }).length : 8;
-    return faltan < 8 ? { tipo: "va", txt: "Faltan " + faltan } : { tipo: "nada", txt: "Sin empezar" };
+    var n = m.muestras.length;
+    if (!prev || prev.sig !== firma(m, t) || !prev.samples) return { tipo: "nada", txt: "Sin empezar", meta: "Sin empezar" };
+    if (n === 1) {
+      var e1 = estadoMuestra(prev.samples[0]);
+      e1.meta = e1.tipo === "ok" ? "Evaluada · puntaje " + e1.txt : e1.tipo === "va" ? e1.txt + " criterios · continuar" : "Sin empezar";
+      return e1;
+    }
+    var ok = 0, va = 0;
+    prev.samples.slice(0, n).forEach(function (s0) { var e = estadoMuestra(s0); if (e.tipo === "ok") ok++; else if (e.tipo === "va") va++; });
+    if (ok === n) return { tipo: "ok", txt: n + "/" + n, meta: "Las " + n + " muestras evaluadas" };
+    if (ok || va) return { tipo: "va", txt: ok + "/" + n, meta: ok + " de " + n + " evaluadas · continuar" };
+    return { tipo: "nada", txt: "Sin empezar", meta: "Sin empezar" };
   }
 
   /* Fila de mesas en la evaluación: pasar de una mesa a otra sin perder lo avanzado */
@@ -198,13 +220,29 @@
   fila.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
     if (b.dataset.otras) { elegir = true; pasoTarea = null; route(); return; }
+    if (b.dataset.cambiar) { elegir = true; pasoTarea = TAREA ? TAREA.id : null; route(); return; }
+    if (b.dataset.muestra !== undefined) { navigate("muestra-" + code(+b.dataset.muestra)); return; }
     var m = buscar(b.dataset.mesa); if (!m || clave(m) === config.clave) return;
-    entrar(m, true); navigate(N_SAMPLES === 1 ? "muestra-001" : "inicio");
+    entrar(m, true); irAMesa();
     var act = fila.querySelector(".sel"); if (act) act.scrollIntoView({ inline: "center", block: "nearest" });
   });
   function pintarFila() {
     var det = document.getElementById("view-detail");
-    var mostrar = det && !det.hidden && TAREA && MESAS.length > 1;
+    var enDetalle = det && !det.hidden && TAREA;
+    if (enDetalle && N_SAMPLES > 1) { // muestras de la mesa abierta
+      fila.hidden = false; fila.style.display = "";
+      fila.setAttribute("aria-label", "Muestras de la mesa");
+      fila.innerHTML = '<button type="button" class="mesa-tab otras" data-cambiar="1"><span class="mt-nom">Mesa ' + esc2(config.mesa) + '</span><span class="mt-est">Cambiar</span></button>' +
+        samples.slice(0, N_SAMPLES).map(function (s0, i) {
+          var e = estadoMuestra(s0), sel = i === current;
+          return '<button type="button" role="tab" aria-selected="' + sel + '" class="mesa-tab ' + e.tipo + (sel ? " sel" : "") + '" data-muestra="' + i + '">' +
+            '<span class="mt-nom">Muestra ' + code(i) + '</span><span class="mt-est">' + esc2(e.txt) + '</span></button>';
+        }).join("");
+      var act = fila.querySelector(".sel"); if (act && act.scrollIntoView) act.scrollIntoView({ inline: "nearest", block: "nearest" });
+      return;
+    }
+    fila.setAttribute("aria-label", "Mesas de la tarea");
+    var mostrar = enDetalle && MESAS.length > 1;
     var otras = !ADMIN && ACTIVAS.length > 1;
     fila.hidden = !(mostrar || otras); fila.style.display = fila.hidden ? "none" : "";
     if (fila.hidden) return;
@@ -299,7 +337,7 @@
       if (m0) {
         entrar(m0, true);
         var h0 = ""; try { h0 = location.hash; } catch (e) {}
-        if (N_SAMPLES === 1 && !/^#muestra-/.test(h0)) { try { history.replaceState(null, "", "#muestra-001"); } catch (e) {} }
+        if (!/^#muestra-/.test(h0)) { try { history.replaceState(null, "", "#muestra-001"); } catch (e) {} }
       } else { elegir = true; pasoTarea = null; }
     }
   }
@@ -343,24 +381,27 @@
       '<div class="bloque"><p class="bloque-tit">Crear varias mesas a la vez</p>' +
       '<div class="bloque-fila"><label>Desde <input id="b-desde" type="number" min="1" max="999" value="1"></label>' +
       '<label>Hasta <input id="b-hasta" type="number" min="1" max="999" value="10"></label>' +
+      '<label>Muestras por mesa <input id="b-muestras" type="number" min="1" max="20" value="1"></label>' +
       '<label>Tazas <input id="b-tazas" type="number" min="1" max="10" value="5"></label>' +
       '<button type="button" class="primary" id="b-crear">Crear mesas</button></div>' +
       '<p class="sub" style="margin:6px 0 0">Se crean las que falten (máximo 100 por tarea). Luego escribe el café de cada una.</p></div>';
     tarjeta.after(barra);
 
-    /* Tarjeta con los datos de la mesa: número, café y tazas */
+    /* Tarjeta con los datos de la mesa: número y sus muestras (café y tazas de cada una) */
     var mcard = document.createElement("section");
     mcard.className = "card";
     mcard.innerHTML = '<h2 id="m-titulo">Datos de la mesa</h2>' +
-      '<p class="sub">Cada mesa tiene una sola muestra (un café). Define cuántas tazas evalúa cada catador.</p>' +
+      '<p class="sub">Una mesa puede tener de 1 a 20 muestras. Cada muestra es un café con su número de tazas.</p>' +
       '<div class="cfg-fields">' +
       '<div class="field"><label for="m-num">Número de mesa</label><input id="m-num" type="text" inputmode="numeric" maxlength="12" placeholder="Ej. 3"><small>Obligatorio.</small></div>' +
-      '<div class="field"><label for="m-cafe">Café de la muestra</label><input id="m-cafe" type="text" maxlength="80" placeholder="Ej. Jaén lavado, lote 33"><small>Origen, productor, lote o código.</small></div>' +
-      '<div class="field"><label for="m-tazas">Número de tazas</label><div class="stepper">' +
-      '<button type="button" id="m-menos" aria-label="Quitar una taza">−</button>' +
-      '<input id="m-tazas" type="number" min="1" max="10" step="1" value="5">' +
-      '<button type="button" id="m-mas" aria-label="Agregar una taza">+</button></div><small>De 1 a 10 tazas.</small></div>' +
-      '</div><div class="cfg-actions"><p class="hint" id="m-hint"></p>' +
+      '<div class="field"><label for="m-nmu">Número de muestras</label><div class="stepper">' +
+      '<button type="button" id="m-menos" aria-label="Quitar una muestra">−</button>' +
+      '<input id="m-nmu" type="number" min="1" max="20" step="1" value="1">' +
+      '<button type="button" id="m-mas" aria-label="Agregar una muestra">+</button></div><small>De 1 a 20 muestras.</small></div>' +
+      '<div class="field"><label for="m-tazas">Tazas por muestra</label><input id="m-tazas" type="number" min="1" max="10" step="1" value="5">' +
+      '<small>Valor para las muestras nuevas; puedes cambiarlo en cada una.</small></div>' +
+      '</div><div class="m-muestras" id="m-filas"></div>' +
+      '<div class="cfg-actions"><p class="hint" id="m-hint"></p>' +
       '<button type="button" class="primary" id="m-guardar">Guardar y publicar mesa</button></div>';
     barra.after(mcard);
 
@@ -383,10 +424,10 @@
           document.getElementById("res-sub").textContent = filas.length
             ? filas.length + " evaluación(es) · " + completas + " completa(s). Se actualiza cada 30 segundos."
             : "Todavía no hay evaluaciones guardadas en esta tarea.";
-          document.getElementById("res-tabla").innerHTML = filas.length ? '<table><thead><tr><th>Mesa</th><th style="text-align:left">Café</th><th style="text-align:left">Catador</th><th>Puntaje</th><th>NU</th><th>DEF</th><th style="text-align:left">Estado</th><th style="text-align:left">Actualizado</th></tr></thead><tbody>' +
+          document.getElementById("res-tabla").innerHTML = filas.length ? '<table><thead><tr><th>Mesa</th><th>Muestra</th><th style="text-align:left">Café</th><th style="text-align:left">Catador</th><th>Puntaje</th><th>NU</th><th>DEF</th><th style="text-align:left">Estado</th><th style="text-align:left">Actualizado</th></tr></thead><tbody>' +
             filas.map(function (f) {
               var falta = f.r.filter(function (v) { return v === null; }).length;
-              return '<tr><td class="mono"><b>' + esc2(f.mesa) + '</b></td><td style="text-align:left">' + esc2(f.cafe || "—") + '</td><td style="text-align:left">' + esc2(f.nombre) + '</td>' +
+              return '<tr><td class="mono"><b>' + esc2(f.mesa) + '</b></td><td class="mono">' + esc2(f.muestra || "001") + '</td><td style="text-align:left">' + esc2(f.cafe || "—") + '</td><td style="text-align:left">' + esc2(f.nombre) + '</td>' +
                 '<td class="mono"><b>' + (f.puntaje === null ? "—" : Number(f.puntaje).toFixed(2)) + '</b></td><td class="mono">' + f.no_uniformes + '</td><td class="mono">' + f.defectuosas + '</td>' +
                 '<td style="text-align:left">' + (f.completa ? '<span class="pill">Completa</span>' : '<span class="tag">Faltan ' + falta + '</span>') + '</td>' +
                 '<td style="text-align:left">' + esc2(fecha(f.actualizado)) + '</td></tr>';
@@ -395,15 +436,36 @@
     }
     document.getElementById("res-act").addEventListener("click", cargarResultados);
     setInterval(function () { var v = document.getElementById("view-config"); if (v && !v.hidden && !document.hidden) cargarResultados(); }, 30000);
-    var mTazas = document.getElementById("m-tazas");
+    var mTazas = document.getElementById("m-tazas"), mNmu = document.getElementById("m-nmu"), mFilas = document.getElementById("m-filas");
     function tazasForm(v) { v = parseInt(v, 10); return isNaN(v) ? 5 : Math.min(10, Math.max(1, v)); }
-    document.getElementById("m-menos").addEventListener("click", function () { mTazas.value = tazasForm(mTazas.value) - 1 || 1; });
-    document.getElementById("m-mas").addEventListener("click", function () { mTazas.value = tazasForm(+mTazas.value + 1); });
+    function nmuForm(v) { v = parseInt(v, 10); return isNaN(v) ? 1 : Math.min(20, Math.max(1, v)); }
+    function leerFilas() {
+      return Array.prototype.map.call(mFilas.querySelectorAll(".m-fila"), function (f) {
+        return { cafe: f.querySelector(".m-cafe").value.trim(), tazas: tazasForm(f.querySelector(".m-tz").value) };
+      });
+    }
+    function pintarFilas(datos) {
+      mFilas.innerHTML = datos.map(function (d, i) {
+        return '<div class="m-fila"><span class="m-cod">' + code(i) + '</span>' +
+          '<input class="m-cafe" type="text" maxlength="80" placeholder="Café de la muestra ' + code(i) + '" aria-label="Café de la muestra ' + code(i) + '" value="' + esc2(d.cafe) + '">' +
+          '<label class="m-tzl">Tazas <input class="m-tz" type="number" min="1" max="10" value="' + d.tazas + '" aria-label="Tazas de la muestra ' + code(i) + '"></label></div>';
+      }).join("");
+    }
+    function cambiarNumero(n) {
+      n = nmuForm(n); mNmu.value = n;
+      var d = leerFilas();
+      while (d.length < n) d.push({ cafe: "", tazas: tazasForm(mTazas.value) });
+      d.length = n; pintarFilas(d);
+    }
+    document.getElementById("m-menos").addEventListener("click", function () { cambiarNumero(nmuForm(mNmu.value) - 1); });
+    document.getElementById("m-mas").addEventListener("click", function () { cambiarNumero(nmuForm(mNmu.value) + 1); });
+    mNmu.addEventListener("change", function () { cambiarNumero(mNmu.value); });
     mTazas.addEventListener("change", function () { mTazas.value = tazasForm(mTazas.value); });
     function llenarForm(m) {
       document.getElementById("m-num").value = m ? m.mesa : "";
-      document.getElementById("m-cafe").value = m ? (m.muestras[0] || "") : "";
-      mTazas.value = m ? m.tazas : 5;
+      mNmu.value = m ? m.muestras.length : 1;
+      mTazas.value = m ? m.tazas[0] : 5;
+      pintarFilas(m ? m.muestras.map(function (c, i) { return { cafe: c, tazas: m.tazas[i] }; }) : [{ cafe: "", tazas: 5 }]);
       document.getElementById("m-titulo").textContent = m ? "Datos de la mesa " + m.mesa : "Nueva mesa";
       document.getElementById("m-hint").textContent = "";
     }
@@ -433,7 +495,7 @@
       document.getElementById("adm-titulo").textContent = "Mesas de la tarea: " + titulo(TAREA);
       document.getElementById("adm-mesas").innerHTML = MESAS.length ? MESAS.map(function (m) {
         var sel = m.mesa === editando;
-        return '<button type="button" data-editar="' + esc2(m.mesa) + '"' + (sel ? ' class="primary" aria-pressed="true"' : "") + '>Mesa ' + esc2(m.mesa) + ' · ' + m.tazas + ' tazas</button>';
+        return '<button type="button" data-editar="' + esc2(m.mesa) + '"' + (sel ? ' class="primary" aria-pressed="true"' : "") + '>Mesa ' + esc2(m.mesa) + ' · ' + m.muestras.length + ' muestra' + (m.muestras.length > 1 ? "s" : "") + '</button>';
       }).join("") : '<span class="sub" style="margin:0">Esta tarea aún no tiene mesas. Llena los datos de abajo y pulsa Guardar y publicar mesa.</span>';
       document.getElementById("adm-sub").textContent = editando === null
         ? "Creando una mesa nueva en esta tarea."
@@ -507,11 +569,13 @@
       if (!TAREA) return;
       var d = parseInt(document.getElementById("b-desde").value, 10), h = parseInt(document.getElementById("b-hasta").value, 10);
       var tz = tazasForm(document.getElementById("b-tazas").value);
+      var nm = Math.min(20, Math.max(1, parseInt(document.getElementById("b-muestras").value, 10) || 1));
+      document.getElementById("b-muestras").value = nm; // máximo 20 muestras por mesa
       if (isNaN(d) || isNaN(h) || d < 1 || h < d) { aviso("Revisa los números: 'Desde' debe ser menor o igual que 'Hasta'.", false); return; }
       var nueva = MESAS.slice(), creadas = 0;
       for (var n = d; n <= h; n++) {
         if (nueva.some(function (x) { return x.mesa === String(n); })) continue;
-        nueva.push(norm({ mesa: String(n), muestras: [""], tazas: tz })); creadas++;
+        nueva.push(norm({ mesa: String(n), muestras: Array(nm).fill(""), tazas: tz })); creadas++;
       }
       if (!creadas) { aviso("Esas mesas ya existen en la tarea.", false); return; }
       if (nueva.length > 100) { aviso("Una tarea puede tener hasta 100 mesas. Con este rango serían " + nueva.length + ".", false); return; }
@@ -542,8 +606,8 @@
       var num = document.getElementById("m-num").value.trim();
       var hint = document.getElementById("m-hint");
       if (!num) { hint.textContent = "Escribe el número de mesa."; document.getElementById("m-num").focus(); return; }
-      var m = norm({ mesa: num, muestras: [document.getElementById("m-cafe").value.trim()], tazas: tazasForm(mTazas.value) });
-      mTazas.value = m.tazas;
+      var filasM = leerFilas();
+      var m = norm({ mesa: num, muestras: filasM.map(function (f) { return f.cafe; }), tazas: filasM.map(function (f) { return f.tazas; }) });
       var choca = MESAS.some(function (x) { return x.mesa === m.mesa && x.mesa !== editando; });
       if (choca) { aviso("Ya existe la mesa " + m.mesa + " en esta tarea. Usa otro número o edita esa mesa.", false); return; }
       var nueva = MESAS.slice(), i = editando === null ? -1 : nueva.findIndex(function (x) { return x.mesa === editando; });
@@ -591,10 +655,14 @@
   var cacheAdmin = { id: null, t: 0, filas: [] };
   function datosResumen() {
     var g = ls(K_GUARDADAS) || {};
-    return MESAS.map(function (m) {
-      var it = { mesa: m.mesa, cafe: m.muestras[0] || "", tazas: m.tazas, r: null, u: 0, d: 0, score: null, n: 0, desc: null };
+    var lista = [];
+    MESAS.forEach(function (m) { m.muestras.forEach(function (_, im) { lista.push({ m: m, im: im }); }); });
+    return lista.map(function (par) {
+      var m = par.m, im = par.im;
+      var it = { mesa: m.mesa, im: im, cod: code(im), cafe: m.muestras[im] || "", tazas: m.tazas[im], r: null, u: 0, d: 0, score: null, n: 0, desc: null };
       if (ADMIN) { // promedio de las evaluaciones completas de todos los catadores
-        var fs = cacheAdmin.filas.filter(function (f) { return f.mesa === m.mesa && f.completa; });
+        var deEsta = function (f) { return f.mesa === m.mesa && (f.im || 0) === im; };
+        var fs = cacheAdmin.filas.filter(function (f) { return deEsta(f) && f.completa; });
         it.n = fs.length;
         if (fs.length) {
           it.r = CRITERIA.map(function (_, i) { return fs.reduce(function (a, f) { return a + f.r[i]; }, 0) / fs.length; });
@@ -602,10 +670,10 @@
           it.d = fs.reduce(function (a, f) { return a + f.defectuosas; }, 0) / fs.length;
           it.score = fs.reduce(function (a, f) { return a + Number(f.puntaje); }, 0) / fs.length;
         }
-        it.pend = cacheAdmin.filas.filter(function (f) { return f.mesa === m.mesa && !f.completa; }).length;
+        it.pend = cacheAdmin.filas.filter(function (f) { return deEsta(f) && !f.completa; }).length;
       } else { // lo que calificó este catador
         var k = clave(m), prev = k === config.clave ? { sig: config.sig, samples: samples } : g[k];
-        var s0 = prev && prev.sig === firma(m) && prev.samples ? prev.samples[0] : null;
+        var s0 = prev && prev.sig === firma(m) && prev.samples ? prev.samples[im] : null;
         var res = s0 && s0.cups && s0.cups.length ? result(s0) : null;
         if (res) { it.r = res.r; it.u = res.u; it.d = res.d; it.score = res.score; it.n = 1; it.desc = s0.ev ? s0.ev.d : null; }
         it.faltan = s0 && s0.ev && !res ? s0.ev.r.filter(function (v) { return !(v >= 1); }).length : null;
@@ -630,7 +698,7 @@
     var L = datosResumen(), hechas = L.filter(function (x) { return x.score !== null; });
     var f2 = function (n) { return fmt(n, 2); };
     document.getElementById("mesa-label").textContent = MESAS.length + " mesa" + (MESAS.length === 1 ? "" : "s");
-    document.getElementById("mesa-count").textContent = hechas.length + " de " + MESAS.length + " evaluada" + (MESAS.length === 1 ? "" : "s") +
+    document.getElementById("mesa-count").textContent = hechas.length + " de " + L.length + " muestra" + (L.length === 1 ? "" : "s") + " evaluada" + (L.length === 1 ? "" : "s") +
       (ADMIN ? " · promedio de todos los catadores" : " · tus evaluaciones");
     document.getElementById("home-sub").textContent = ADMIN
       ? "Resumen de todas las muestras de la tarea con lo que registraron los catadores."
@@ -639,22 +707,22 @@
     var worst = hechas.slice().sort(function (a, b) { return a.score - b.score; })[0];
     var prom = hechas.length ? hechas.reduce(function (a, x) { return a + x.score; }, 0) / hechas.length : null;
     var evals = ADMIN ? cacheAdmin.filas.filter(function (f) { return f.completa; }).length : hechas.length;
-    var nombre = function (x) { return "Mesa " + esc2(x.mesa) + (x.cafe ? " · " + esc2(x.cafe) : ""); };
+    var nombre = function (x) { return "Mesa " + esc2(x.mesa) + " · " + x.cod + (x.cafe ? " · " + esc2(x.cafe) : ""); };
     document.getElementById("summary").innerHTML =
-      '<div class="stat"><small>Muestras evaluadas</small><b>' + hechas.length + '/' + MESAS.length + '</b><span>' + (ADMIN ? evals + " evaluación(es) completas" : "mesas de la tarea") + '</span></div>' +
+      '<div class="stat"><small>Muestras evaluadas</small><b>' + hechas.length + '/' + L.length + '</b><span>' + (ADMIN ? evals + " evaluación(es) completas" : "de la tarea") + '</span></div>' +
       '<div class="stat"><small>Puntaje promedio</small><b>' + (prom === null ? "—" : f2(prom)) + '</b><span>de las muestras evaluadas</span></div>' +
       '<div class="stat"><small>Mejor muestra</small><b>' + (best ? f2(best.score) : "—") + '</b><span>' + (best ? nombre(best) : "Sin datos") + '</span></div>' +
       '<div class="stat"><small>Puntaje más bajo</small><b>' + (worst ? f2(worst.score) : "—") + '</b><span>' + (worst ? nombre(worst) : "Sin datos") + '</span></div>' +
       '<div class="stat"><small>85 o más</small><b>' + hechas.filter(function (x) { return x.score >= 85; }).length + '</b><span>muestras</span></div>';
     document.getElementById("samples").innerHTML = L.map(function (x) {
       var estado = x.score !== null ? "" : ADMIN ? (x.pend ? x.pend + " en proceso" : "Sin evaluaciones") : (x.faltan ? "Faltan " + x.faltan + " criterios" : "Sin empezar");
-      if (x.score === null) return '<button type="button" class="sample pending" data-resumen="' + esc2(x.mesa) + '">' +
-        '<div class="top"><span class="code">Mesa ' + esc2(x.mesa) + '<em>' + x.tazas + ' tazas</em></span></div>' +
+      if (x.score === null) return '<button type="button" class="sample pending" data-resumen="' + esc2(x.mesa) + '" data-im="' + x.im + '">' +
+        '<div class="top"><span class="code">Mesa ' + esc2(x.mesa) + ' · ' + x.cod + '<em>' + x.tazas + ' tazas</em></span></div>' +
         '<div class="desc">' + (esc2(x.cafe) || "Café sin nombre") + '</div><div class="val">' + estado + '</div>' +
         '<div class="meta">' + (ADMIN ? "Aún sin evaluaciones completas" : "Toca para calificar") + '</div></button>';
       var b = band(x.score), mn = Math.min.apply(null, x.r);
-      return '<button type="button" class="sample" data-resumen="' + esc2(x.mesa) + '">' +
-        '<div class="top"><span class="code">Mesa ' + esc2(x.mesa) + '<em>' + (ADMIN ? x.n + " catador" + (x.n === 1 ? "" : "es") : x.tazas + " tazas") + '</em></span><span class="pill ' + (b.low ? "low" : "") + '">' + (b.t.split(" · ")[1] || b.t) + '</span></div>' +
+      return '<button type="button" class="sample" data-resumen="' + esc2(x.mesa) + '" data-im="' + x.im + '">' +
+        '<div class="top"><span class="code">Mesa ' + esc2(x.mesa) + ' · ' + x.cod + '<em>' + (ADMIN ? x.n + " catador" + (x.n === 1 ? "" : "es") : x.tazas + " tazas") + '</em></span><span class="pill ' + (b.low ? "low" : "") + '">' + (b.t.split(" · ")[1] || b.t) + '</span></div>' +
         '<div class="desc">' + (esc2(x.cafe) || "Café sin nombre") + '</div><div class="val">' + f2(x.score) + '</div>' +
         '<div><div class="spark" aria-hidden="true">' + x.r.map(function (v) { return '<i class="' + (v === mn && mn < Math.max.apply(null, x.r) ? "lo" : "") + '" style="height:' + (v / 9 * 100) + '%"></i>'; }).join("") + '</div>' +
         '<div class="spark-lbl" aria-hidden="true">' + CRITERIA.map(function (c) { return '<span>' + c.ab + '</span>'; }).join("") + '</div></div>' +
@@ -663,23 +731,23 @@
     var orden = L.slice().sort(function (a, b) {
       if (a.score !== null && b.score !== null) return b.score - a.score;
       if (a.score !== null) return -1; if (b.score !== null) return 1;
-      return a.mesa.localeCompare(b.mesa, "es", { numeric: true });
+      return a.mesa.localeCompare(b.mesa, "es", { numeric: true }) || a.im - b.im;
     });
     var pos = 0;
-    document.getElementById("rank").innerHTML = '<table><thead><tr><th>#</th><th>Mesa</th><th>Café</th>' + (ADMIN ? '<th>Catadores</th>' : "") +
+    document.getElementById("rank").innerHTML = '<table><thead><tr><th>#</th><th>Mesa</th><th>Muestra</th><th>Café</th>' + (ADMIN ? '<th>Catadores</th>' : "") +
       CRITERIA.map(function (c) { return '<th title="' + c.es + '">' + c.sh + '</th>'; }).join("") + '<th>NU</th><th>DEF</th><th>Puntaje</th></tr></thead><tbody>' +
       orden.map(function (x) {
-        if (x.score === null) return '<tr class="click pend" data-resumen="' + esc2(x.mesa) + '"><td>—</td><td>' + esc2(x.mesa) + '</td><td>' + esc2(x.cafe) + '</td>' + (ADMIN ? '<td class="mono">0</td>' : "") +
+        if (x.score === null) return '<tr class="click pend" data-resumen="' + esc2(x.mesa) + '" data-im="' + x.im + '"><td>—</td><td>' + esc2(x.mesa) + '</td><td>' + x.cod + '</td><td>' + esc2(x.cafe) + '</td>' + (ADMIN ? '<td class="mono">0</td>' : "") +
           CRITERIA.map(function () { return '<td class="mono">—</td>'; }).join("") + '<td>—</td><td>—</td><td>Sin evaluar</td></tr>';
         pos++;
-        return '<tr class="click" data-resumen="' + esc2(x.mesa) + '"><td class="mono">' + pos + '</td><td><b>' + esc2(x.mesa) + '</b></td><td>' + esc2(x.cafe) + '</td>' + (ADMIN ? '<td class="mono">' + x.n + '</td>' : "") +
+        return '<tr class="click" data-resumen="' + esc2(x.mesa) + '" data-im="' + x.im + '"><td class="mono">' + pos + '</td><td><b>' + esc2(x.mesa) + '</b></td><td>' + x.cod + '</td><td>' + esc2(x.cafe) + '</td>' + (ADMIN ? '<td class="mono">' + x.n + '</td>' : "") +
           x.r.map(function (v) { return '<td class="mono">' + fmtR(+v.toFixed(2)) + '</td>'; }).join("") +
           '<td class="mono">' + fmtR(+x.u.toFixed(2)) + '</td><td class="mono">' + fmtR(+x.d.toFixed(2)) + '</td><td class="mono"><b>' + f2(x.score) + '</b></td></tr>';
       }).join("") + '</tbody></table>';
     document.querySelector("#t-rank").textContent = "Ranking de muestras de la tarea";
     document.querySelector("#t-rank + .sub").textContent = ADMIN
-      ? "Promedio de los catadores por criterio en cada mesa. Solo cuentan las evaluaciones completas."
-      : "Tu nota por criterio en cada mesa. Toca una fila para abrirla.";
+      ? "Promedio de los catadores por criterio en cada muestra. Solo cuentan las evaluaciones completas."
+      : "Tu nota por criterio en cada muestra. Toca una fila para abrirla.";
     var rs = document.getElementById("reset-all"); rs.hidden = true; rs.style.display = "none";
     var cp = document.getElementById("copy-all"); cp.textContent = ADMIN ? "Descargar para Excel" : "Copiar todo para Excel";
   }
@@ -689,7 +757,7 @@
     var b = e.target.closest("[data-resumen]"); if (!b) return;
     e.stopPropagation();
     var m = buscar(b.dataset.resumen); if (!m) return;
-    entrar(m, true); navigate(N_SAMPLES === 1 ? "muestra-001" : "inicio");
+    entrar(m, true); navigate("muestra-" + code(+(b.dataset.im || 0)));
   }
   document.getElementById("samples").addEventListener("click", abrirMesaResumen, true);
   document.getElementById("rank").addEventListener("click", abrirMesaResumen, true);
@@ -699,13 +767,13 @@
     e.stopImmediatePropagation();
     var msg = document.getElementById("copy-msg");
     if (ADMIN) { location.href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id); msg.textContent = "Descargando el archivo para Excel con todas las evaluaciones."; return; }
-    var cab = ["Tarea", "Mesa", "Café"].concat(CRITERIA.map(function (c) { return c.es; }),
+    var cab = ["Tarea", "Mesa", "Muestra", "Café"].concat(CRITERIA.map(function (c) { return c.es; }),
       ["Tazas", "No uniformes", "Defectuosas", "Puntaje", "Fragancia (enzimáticos)", "Aroma (caramelizados)", "Sabor (destilación seca)", "Post gusto (sabores básicos)", "Acidez", "Cuerpo"]);
     var filas = [cab.join("\t")];
     datosResumen().forEach(function (x) {
       if (x.score === null) return;
       var d = x.desc || {}, j = function (k) { return (d[k] || []).join(", "); };
-      filas.push([titulo(TAREA), x.mesa, x.cafe].concat(x.r.map(function (v) { return +v.toFixed(2); }),
+      filas.push([titulo(TAREA), x.mesa, x.cod, x.cafe].concat(x.r.map(function (v) { return +v.toFixed(2); }),
         [x.tazas, x.u, x.d, x.score, j("fr"), j("ar"), j("sa"), j("pg"), j("ac"), j("bo")]).join("\t"));
     });
     var hecho = function () { msg.textContent = "Copiada(s) " + (filas.length - 1) + " muestra(s). Pégalas en Excel o Google Sheets."; };
