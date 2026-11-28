@@ -776,13 +776,13 @@
     var msg = document.getElementById("copy-msg");
     if (ADMIN) { location.href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id); msg.textContent = "Descargando el archivo para Excel con todas las evaluaciones."; return; }
     var cab = ["Tarea", "Mesa", "Muestra", "Café"].concat(CRITERIA.map(function (c) { return c.es; }),
-      ["Tazas", "No uniformes", "Defectuosas", "Puntaje", "Fragancia (enzimáticos)", "Aroma (caramelizados)", "Sabor (destilación seca)", "Post gusto (sabores básicos)", "Acidez", "Cuerpo"]);
+      ["Tazas", "No uniformes", "Defectuosas", "Puntaje", "Nivel de tueste", "Fragancia (enzimáticos)", "Aroma (caramelizados)", "Sabor (destilación seca)", "Post gusto (sabores básicos)", "Acidez", "Cuerpo"]);
     var filas = [cab.join("\t")];
     datosResumen().forEach(function (x) {
       if (x.score === null) return;
       var d = x.desc || {}, j = function (k) { return (d[k] || []).join(", "); };
       filas.push([titulo(TAREA), x.mesa, x.cod, x.cafe].concat(x.r.map(function (v) { return +v.toFixed(2); }),
-        [x.tazas, x.u, x.d, x.score, j("fr"), j("ar"), j("sa"), j("pg"), j("ac"), j("bo")]).join("\t"));
+        [x.tazas, x.u, x.d, x.score, j("tu"), j("fr"), j("ar"), j("sa"), j("pg"), j("ac"), j("bo")]).join("\t"));
     });
     var hecho = function () { msg.textContent = "Copiada(s) " + (filas.length - 1) + " muestra(s). Pégalas en Excel o Google Sheets."; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(filas.join("\n")).then(hecho, function () { msg.textContent = "El navegador no permitió copiar."; });

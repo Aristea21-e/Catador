@@ -63,7 +63,7 @@
     var n = window.cvaTazas && idx >= 0 ? window.cvaTazas(idx) : MAX_CUPS; // tazas de esta muestra
     while (s.ev.tz.length < n) s.ev.tz.push(0);
     s.ev.tz.length = n;
-    ["fr", "ar", "sa", "pg", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
+    ["tu", "fr", "ar", "sa", "pg", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
     return s.ev;
   }
   function completa(e) { var max = escala(); return e.r.every(function (v) { return v >= 1 && v <= max; }); }
@@ -160,6 +160,22 @@
     return '<button type="button" class="desc-chip' + (sel ? " sel" : "") + (neg ? " neg" : "") + '" data-k="' + k + '" data-d="' + e2(nombre) + '" aria-pressed="' + (sel ? "true" : "false") + '">' +
       '<span class="desc-ico" aria-hidden="true">' + icono + '</span><span class="desc-nom">' + e2(nombre) + '</span></button>';
   }
+  /* Nivel de tueste (solo formato 1–15): descriptivo, no suma puntaje */
+  var TUESTES = [["Claro", "#b9825e"], ["Medio claro", "#94573a"], ["Medio", "#7a3b20"], ["Medio oscuro", "#5a2812"], ["Oscuro", "#3a1a0c"]];
+  function grano(color) {
+    return '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="' + color + '"/>' +
+      '<g transform="rotate(30 20 20)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">' +
+      '<ellipse cx="20" cy="20" rx="7.5" ry="11"/><path d="M20 9.5c-4 4.5 4 8.5 0 12.5s-1 6 0 8.5"/></g></svg>';
+  }
+  function tueste(e) {
+    var sel = e.d.tu[0] || "";
+    return '<div class="ev-tueste"><div class="ev-cab"><span>Nivel de tueste</span><span class="desc-cuenta">Descriptivo · no suma puntaje</span></div>' +
+      '<div class="tueste-fila" role="radiogroup" aria-label="Nivel de tueste">' + TUESTES.map(function (t) {
+        var on = sel === t[0];
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="tueste' + (on ? " sel" : "") + '" data-tueste="' + e2(t[0]) + '">' +
+          grano(t[1]) + '<span>' + e2(t[0]) + '</span></button>';
+      }).join("") + '</div></div>';
+  }
   function grupo(G, e) {
     var elegidos = e.d[G.k];
     var cuenta = G.max === 1 ? "Elige uno" : "Hasta " + G.max + " · " + elegidos.length + " elegido" + (elegidos.length === 1 ? "" : "s");
@@ -192,7 +208,8 @@
         ? 'Escala SCA Coffee Value Assessment: 1 bajo · 8 medio · 15 alto.'
         : '1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.') + '</p>' +
       '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(estado.txt) + '</p>' +
-      '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>';
+      '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>' +
+      (escala() === 15 ? tueste(e) : "");
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
       html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v || "—") + '</b></div>' + termometro(i, v) + '</div>';
@@ -236,6 +253,7 @@
     if (b.id === "ev-nom-cambiar") { editarNombre = true; pintar(); var i = document.getElementById("ev-nom"); if (i) i.focus(); return; }
     var e = ev(S());
     if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
+    if (b.dataset.tueste) { e.d.tu = e.d.tu[0] === b.dataset.tueste ? [] : [b.dataset.tueste]; guardar(); return; }
     if (b.dataset.taza !== undefined) { var k = +b.dataset.taza, est = +b.dataset.est; if (e.tz[k] !== est) { e.tz[k] = est; guardar(); } return; }
     if (b.dataset.d) {
       var lista = e.d[b.dataset.k], max = GRUPOS[Object.keys(GRUPOS).filter(function (g) { return GRUPOS[g].k === b.dataset.k; })[0]].max;
@@ -303,6 +321,6 @@
   if (!document.getElementById("view-detail").hidden) openDetail();
   window.cvaEvTexto = function (s) { // para exportar a Excel
     var e = ev(s);
-    return { fr: e.d.fr.join(", "), ar: e.d.ar.join(", "), sa: e.d.sa.join(", "), pg: e.d.pg.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
+    return { tu: e.d.tu.join(", "), fr: e.d.fr.join(", "), ar: e.d.ar.join(", "), sa: e.d.sa.join(", "), pg: e.d.pg.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
   };
 })(window.CVA_ADMIN);
