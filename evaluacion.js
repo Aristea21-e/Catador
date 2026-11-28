@@ -1,0 +1,214 @@
+/* =====================================================================
+   Evaluación única por muestra · Panel CVA
+   ---------------------------------------------------------------------
+   - Cada muestra se califica UNA vez: 8 criterios del 1 al 9, mostrados
+     como termómetros (de Bajo a Alto).
+   - Las tazas de la mesa solo se marcan: Uniforme, No uniforme (−2) o
+     Defectuosa (−4).
+   - Descriptores con ícono: fragancia/aroma y sabor/retrogusto (hasta 5),
+     tipo de acidez (uno) y cuerpo (hasta 2).
+   - Internamente se generan las tazas con las mismas notas, así el
+     cálculo original del puntaje no cambia.
+   ===================================================================== */
+(function cvaEvaluacion(ADMIN) {
+  var AROMAS = [
+    { g: "Enzimáticos", niveles: [
+      ["Muy complejo", [["Floral", "🌸"], ["Miel", "🍯"], ["Flor de café", "🌼"], ["Té de rosas", "🌹"]]],
+      ["Complejo", [["Frutal", "🍓"], ["Manzana", "🍎"], ["Limón", "🍋"], ["Albaricoque", "🍑"]]],
+      ["Básico", [["Vegetal", "🥬"], ["Papa", "🥔"], ["Guisante", "🫛"], ["Pepino", "🥒"]]]] },
+    { g: "Caramelizados", niveles: [
+      ["Muy complejo", [["Mantequilla", "🧈"], ["Vainilla", "🍦"], ["Caramelo", "🍬"]]],
+      ["Complejo", [["Almendras", "🌰"], ["Nueces", "🌰"], ["Avellanas", "🌰"]]],
+      ["Básico", [["Pan tostado", "🍞"], ["Chocolate bitter", "🍫"], ["Maní tostado", "🥜"]]]] },
+    { g: "Destilación seca", niveles: [
+      ["Muy complejo", [["Semilla de cilantro", "🌿"], ["Jarabe de maple", "🍁"], ["Clavo de olor", "🫙"]]],
+      ["Complejo", [["Malta", "🌾"], ["Pimienta", "🧂"], ["Grosella negra", "🫐"]]],
+      ["Básico", [["Cedro", "🌲"], ["Café tostado", "☕"], ["Tabaco", "🍂"]]]] }
+  ];
+  var ACIDEZ = [["Neutra", "⚪"], ["Leve", "🍃"], ["Suave", "☁️"], ["Melosa", "🍯"], ["Jugosa", "🍊"], ["Vinosa", "🍷"], ["Brillante", "✨"], ["Acre", "⚠️", 1], ["Agrio", "😖", 1]];
+  var CUERPO = [["Acuoso", "💧"], ["Liviano", "🪶"], ["Suave", "☁️"], ["Terso", "🫧"], ["Sedoso", "🎀"], ["Cremoso", "🥛"], ["Oleoso", "🫒"], ["Untuoso", "🧈"],
+                ["Astringente", "🍵", 1], ["Áspero", "🪨", 1], ["Arenoso", "🏖️", 1], ["Grumoso", "🥣", 1]];
+  // Grupo de descriptores que va después de cada criterio (índice en CRITERIA)
+  var GRUPOS = {
+    1: { k: "fa", titulo: "Descriptores de fragancia y aroma", max: 5, tipo: "aromas" },
+    3: { k: "sa", titulo: "Descriptores de sabor y retrogusto", max: 5, tipo: "aromas" },
+    4: { k: "ac", titulo: "Tipo de acidez", max: 1, tipo: "lista", lista: ACIDEZ },
+    6: { k: "bo", titulo: "Cuerpo", max: 2, tipo: "lista", lista: CUERPO }
+  };
+  var ICONO = {};
+  AROMAS.forEach(function (g) { g.niveles.forEach(function (n) { n[1].forEach(function (d) { ICONO[d[0]] = d[1]; }); }); });
+  ACIDEZ.concat(CUERPO).forEach(function (d) { ICONO[d[0]] = d[1]; });
+  window.CVA_ICONO = ICONO;
+
+  function e2(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  /* ---------- Datos de la evaluación (se guardan dentro de la muestra) ---------- */
+  function ev(s) {
+    if (!s.ev) {
+      var c0 = s.cups[0];
+      s.ev = { r: c0 ? c0.r.slice() : Array(8).fill(null), tz: s.cups.map(function (c) { return c.def ? 2 : c.nu ? 1 : 0; }), d: { fa: [], sa: [], ac: [], bo: [] } };
+    }
+    var n = MAX_CUPS;
+    while (s.ev.tz.length < n) s.ev.tz.push(0);
+    s.ev.tz.length = n;
+    ["fa", "sa", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
+    return s.ev;
+  }
+  function completa(e) { return e.r.every(function (v) { return v >= 1 && v <= 9; }); }
+  function sincronizar(s) {
+    var e = ev(s);
+    s.cups = completa(e) ? e.tz.map(function (t) { return { r: e.r.slice(), nu: t === 1, def: t === 2 }; }) : [];
+    s.example = false;
+  }
+
+  /* ---------- Tarjeta de evaluación ---------- */
+  var tarjeta = document.createElement("section");
+  tarjeta.className = "card ev-card";
+  tarjeta.id = "ev-card";
+  var detalle = document.getElementById("view-detail");
+  detalle.querySelector(".detail-bar").after(tarjeta);
+  // La calificación por taza original y el registro de tazas ya no se usan.
+  var original = document.querySelector("#d-grid > section.card");
+  if (original) { original.hidden = true; original.style.display = "none"; }
+  var registro = document.getElementById("log"); if (registro) { var c = registro.closest("section"); c.hidden = true; c.style.display = "none"; }
+  var vacio = document.getElementById("d-empty"); vacio.classList.add("ev-oculto");
+
+  function termometro(i, v) {
+    var pct = v ? v / 9 * 100 : 0;
+    return '<div class="termo" role="slider" tabindex="0" data-i="' + i + '" aria-label="' + e2(CRITERIA[i].es) + '" aria-valuemin="1" aria-valuemax="9" aria-valuenow="' + (v || "") + '"' + (v ? "" : ' aria-valuetext="Sin calificar"') + '>' +
+      '<span class="termo-bulbo' + (v ? " on" : "") + '"></span>' +
+      '<span class="termo-tubo"><span class="termo-tapa" style="left:' + pct + '%"></span>' +
+      (v ? '<span class="termo-marca" style="left:' + pct + '%"></span>' : "") + '</span></div>' +
+      '<div class="termo-nums">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) {
+        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (n === v ? ' class="sel" aria-pressed="true"' : "") + '>' + n + '</button>';
+      }).join("") + '</div>' +
+      '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>';
+  }
+  function chip(nombre, icono, sel, neg, k) {
+    return '<button type="button" class="desc-chip' + (sel ? " sel" : "") + (neg ? " neg" : "") + '" data-k="' + k + '" data-d="' + e2(nombre) + '" aria-pressed="' + (sel ? "true" : "false") + '">' +
+      '<span class="desc-ico" aria-hidden="true">' + icono + '</span><span class="desc-nom">' + e2(nombre) + '</span></button>';
+  }
+  function grupo(G, e) {
+    var elegidos = e.d[G.k];
+    var cuenta = G.max === 1 ? "Elige uno" : "Hasta " + G.max + " · " + elegidos.length + " elegido" + (elegidos.length === 1 ? "" : "s");
+    var html = '<details class="desc-grupo"' + (elegidos.length ? "" : "") + '><summary><span class="desc-tit">' + e2(G.titulo) + '</span>' +
+      '<span class="desc-cuenta">' + cuenta + '</span>' +
+      '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
+    if (G.tipo === "aromas") {
+      AROMAS.forEach(function (fam) {
+        html += '<div class="desc-fam"><h4>' + e2(fam.g) + '</h4>';
+        fam.niveles.forEach(function (n) {
+          html += '<p class="desc-nivel">' + e2(n[0]) + '</p><div class="desc-chips">' +
+            n[1].map(function (d) { return chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k); }).join("") + '</div>';
+        });
+        html += '</div>';
+      });
+    } else {
+      var pos = G.lista.filter(function (d) { return !d[2]; }), neg = G.lista.filter(function (d) { return d[2]; });
+      html += '<div class="desc-chips">' + pos.map(function (d) { return chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k); }).join("") + '</div>';
+      if (neg.length) html += '<p class="desc-nivel">Negativos</p><div class="desc-chips">' + neg.map(function (d) { return chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, true, G.k); }).join("") + '</div>';
+    }
+    return html + '</div></details>';
+  }
+  var abiertos = {};
+  function pintar() {
+    var s = S(), e = ev(s);
+    var faltan = e.r.filter(function (v) { return !(v >= 1); }).length;
+    var html = '<h2>Evaluación de la muestra</h2>' +
+      '<p class="sub">Califica una sola vez el café de esta mesa. 1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.</p>' +
+      '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>';
+    CRITERIA.forEach(function (cr, i) {
+      var v = e.r[i];
+      html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v || "—") + '</b></div>' + termometro(i, v) + '</div>';
+      if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
+    });
+    html += '<div class="ev-tazas"><h3>Tazas de la muestra (' + e.tz.length + ')</h3>' +
+      '<p class="sub">Toca una taza para marcarla: Uniforme → No uniforme (−2) → Defectuosa (−4).</p><div class="taza-fila">' +
+      e.tz.map(function (t, k) {
+        var est = ["Uniforme", "No uniforme −2", "Defectuosa −4"][t];
+        return '<button type="button" class="taza t' + t + '" data-taza="' + k + '" aria-label="Taza ' + (k + 1) + ': ' + est + '">' +
+          '<span class="taza-ico" aria-hidden="true">☕</span><span class="taza-num">Taza ' + (k + 1) + '</span><span class="taza-est">' + est + '</span></button>';
+      }).join("") + '</div></div>' +
+      '<div class="presets"><button type="button" class="danger" id="ev-vaciar">Borrar evaluación</button></div>';
+    tarjeta.innerHTML = html;
+    Array.prototype.forEach.call(tarjeta.querySelectorAll("details.desc-grupo"), function (d, n) {
+      var k = d.querySelector(".desc-chip") && d.querySelector(".desc-chip").dataset.k;
+      if (abiertos[k]) d.open = true;
+      d.addEventListener("toggle", function () { abiertos[k] = d.open; });
+    });
+    armButton(document.getElementById("ev-vaciar"), "Borrar evaluación", function () {
+      var s2 = S(); s2.ev = null; s2.cups = []; ev(s2); guardar();
+    });
+    // sin evaluación completa no hay puntaje que mostrar
+    vacio.hidden = true;
+  }
+  function guardar() { sincronizar(S()); persist(); openDetail(); }
+
+  /* ---------- Interacción ---------- */
+  function fijar(i, v) {
+    var e = ev(S()); v = Math.min(9, Math.max(1, v));
+    if (e.r[i] === v) return;
+    e.r[i] = v; guardar();
+  }
+  tarjeta.addEventListener("click", function (evn) {
+    var b = evn.target.closest("button"); if (!b) return;
+    var e = ev(S());
+    if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
+    if (b.dataset.taza !== undefined) { var k = +b.dataset.taza; e.tz[k] = (e.tz[k] + 1) % 3; guardar(); return; }
+    if (b.dataset.d) {
+      var lista = e.d[b.dataset.k], max = GRUPOS[Object.keys(GRUPOS).filter(function (g) { return GRUPOS[g].k === b.dataset.k; })[0]].max;
+      var pos = lista.indexOf(b.dataset.d);
+      if (pos >= 0) lista.splice(pos, 1);
+      else if (max === 1) { lista.length = 0; lista.push(b.dataset.d); }
+      else if (lista.length < max) lista.push(b.dataset.d);
+      else { aviso2("Puedes elegir hasta " + max + ". Quita uno para cambiarlo."); return; }
+      guardar();
+    }
+  });
+  // Arrastrar o tocar sobre el termómetro
+  var arrastrando = null;
+  function valorDesde(el, x) {
+    var r = el.querySelector(".termo-tubo").getBoundingClientRect();
+    var f = (x - r.left) / r.width;
+    return Math.min(9, Math.max(1, Math.ceil(f * 9)));
+  }
+  tarjeta.addEventListener("pointerdown", function (evn) {
+    var t = evn.target.closest(".termo"); if (!t) return;
+    arrastrando = +t.dataset.i; evn.preventDefault();
+    fijar(arrastrando, valorDesde(t, evn.clientX));
+  });
+  window.addEventListener("pointermove", function (evn) {
+    if (arrastrando === null) return;
+    var t = tarjeta.querySelector('.termo[data-i="' + arrastrando + '"]'); if (t) fijar(arrastrando, valorDesde(t, evn.clientX));
+  });
+  window.addEventListener("pointerup", function () { arrastrando = null; });
+  tarjeta.addEventListener("keydown", function (evn) {
+    var t = evn.target.closest(".termo"); if (!t) return;
+    var i = +t.dataset.i, v = ev(S()).r[i] || 5;
+    if (evn.key === "ArrowRight" || evn.key === "ArrowUp") { evn.preventDefault(); fijar(i, v + 1); }
+    else if (evn.key === "ArrowLeft" || evn.key === "ArrowDown") { evn.preventDefault(); fijar(i, v - 1); }
+    else return;
+    var nuevo = tarjeta.querySelector('.termo[data-i="' + i + '"]'); if (nuevo) nuevo.focus();
+  });
+  function aviso2(t) {
+    var d = document.createElement("div");
+    d.className = "ev-aviso"; d.setAttribute("role", "status"); d.textContent = t;
+    document.body.append(d); setTimeout(function () { d.remove(); }, 3000);
+  }
+
+  /* ---------- Engancharse a la pantalla de la muestra ---------- */
+  var abrirOriginal = openDetail;
+  openDetail = function () {
+    var s = S(); ev(s); sincronizar(s);
+    abrirOriginal();
+    pintar();
+    var lleno = s.cups.length > 0;
+    var grid = document.getElementById("d-grid"); grid.hidden = !lleno; grid.style.display = lleno ? "" : "none";
+  };
+  // Si la página ya abrió en una muestra, se vuelve a dibujar con la evaluación.
+  if (!document.getElementById("view-detail").hidden) openDetail();
+  window.cvaEvTexto = function (s) { // para exportar a Excel
+    var e = ev(s);
+    return { fa: e.d.fa.join(", "), sa: e.d.sa.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
+  };
+})(window.CVA_ADMIN);

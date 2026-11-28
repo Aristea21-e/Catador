@@ -73,16 +73,18 @@
     barra.hidden = !enDetalle;
     if (!enDetalle) return;
     var sc = document.getElementById("score"), bd = document.getElementById("band");
-    document.getElementById("ui-score").textContent = sc ? sc.textContent : "—";
+    var m = typeof S === "function" ? S() : null;
+    var lista = m && m.cups.length > 0;
+    document.getElementById("ui-score").textContent = lista && sc ? sc.textContent : "—";
     var b = document.getElementById("ui-band");
-    b.textContent = bd ? (bd.textContent.split(" · ")[1] || bd.textContent) : "";
-    b.className = "pill" + (bd && bd.classList.contains("low") ? " low" : "");
-    var tazas = document.querySelectorAll(".tab[data-tab]").length;
-    var muestra = ((document.getElementById("d-title") || {}).textContent || "").split("·").pop().trim();
+    b.textContent = lista && bd ? (bd.textContent.split(" · ")[1] || bd.textContent) : "Pendiente";
+    b.className = "pill" + (lista && bd && bd.classList.contains("low") ? " low" : "");
+    var faltan = m && m.ev ? m.ev.r.filter(function (v) { return !(v >= 1); }).length : 8;
+    var muestra = ((document.getElementById("d-desc") || {}).value || "").trim() || "Muestra";
     var t = document.getElementById("ui-taza");
-    t.textContent = muestra; t.append(document.createElement("br"), tazas + (tazas === 1 ? " taza" : " tazas") + " · puntaje");
+    t.textContent = muestra; t.append(document.createElement("br"), lista ? "Puntaje afectivo" : "Faltan " + faltan + " criterios");
   }
-  ["score", "band", "tabs"].forEach(function (id) {
+  ["score", "band", "ev-card"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) new MutationObserver(actualizarBarra).observe(el, { childList: true, characterData: true, subtree: true, attributes: true });
   });

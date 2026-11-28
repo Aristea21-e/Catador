@@ -193,7 +193,7 @@ button.danger.armed{background:var(--cherry);color:var(--surface);border-color:v
 button:disabled{opacity:.45;cursor:not-allowed}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tema.css?v=6">
+<link rel="stylesheet" href="tema.css?v=8">
 <meta name="theme-color" content="#ffffff">
 
 </head>
@@ -277,7 +277,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   </section>
 
   <footer>
-    Método: estándar SCA‑104 (Coffee Value Assessment, evaluación afectiva). Por muestra, las tazas que defina la mesa; la nota final de cada criterio es el promedio de las tazas registradas, incluidas las defectuosas. u y d se cuentan de las tazas marcadas (una taza defectuosa se marca también como no uniforme). Ocho calificaciones de 1 a 9, factor 0.65625, constante 52.75, −2 por taza no uniforme, −4 por taza defectuosa, redondeo al 0.25 más cercano. Las bandas (menos de 80, 80–84.75, 85–89.75, 90 o más) son una referencia de uso común, no una clasificación oficial del CVA. Los datos se guardan solo en este navegador.
+    Método: estándar SCA‑104 (Coffee Value Assessment, evaluación afectiva). Por muestra, las tazas que defina la mesa; la nota final de cada criterio es el promedio de las tazas registradas, incluidas las defectuosas. u y d se cuentan de las tazas marcadas: cada taza no uniforme resta 2 y cada taza defectuosa resta 4. Ocho calificaciones de 1 a 9, factor 0.65625, constante 52.75, −2 por taza no uniforme, −4 por taza defectuosa, redondeo al 0.25 más cercano. Las bandas (menos de 80, 80–84.75, 85–89.75, 90 o más) son una referencia de uso común, no una clasificación oficial del CVA. Los datos se guardan solo en este navegador.
   </footer>
 </div>
 
@@ -518,13 +518,14 @@ document.getElementById("rank").addEventListener("click", e=>{ const b=e.target.
 document.getElementById("copy-all").addEventListener("click", async ()=>{
   const msg = document.getElementById("copy-msg");
   const samples = vis();
-  const lines = [["Mesa","Muestra","Nombre","Taza",...CRITERIA.map(c=>c.es),"No uniforme","Defectuosa","Puntaje"].join("\t")];
+  const tarea = (document.querySelector("#tarea-cinta .pill")||{}).textContent || "";
+  const lines = [["Tarea","Mesa","Muestra","Café",...CRITERIA.map(c=>c.es),"Tazas","No uniformes","Defectuosas","Puntaje","Fragancia/Aroma","Sabor/Retrogusto","Acidez","Cuerpo"].join("\t")];
   samples.forEach(s=>{
-    s.cups.forEach((c,k)=>lines.push([config.mesa, s.code, s.desc, k+1, ...c.r, c.nu?1:0, c.def?1:0, score(c.r,0,0)].join("\t")));
-    const r = result(s);
-    if (r) lines.push([config.mesa, s.code, s.desc, "Final", ...r.r.map(v=>+v.toFixed(2)), r.u, r.d, r.score].join("\t"));
+    const r = result(s); if (!r) return;
+    const d = window.cvaEvTexto ? window.cvaEvTexto(s) : {fa:"",sa:"",ac:"",bo:""};
+    lines.push([tarea, config.mesa, s.code, s.desc, ...r.r.map(v=>+v.toFixed(2)), s.cups.length, r.u, r.d, r.score, d.fa, d.sa, d.ac, d.bo].join("\t"));
   });
-  try { await navigator.clipboard.writeText(lines.join("\n")); msg.textContent = `Copiadas ${lines.length-1} filas (cada taza y el resultado final de cada muestra). Pégalas en Excel o Google Sheets.`; }
+  try { await navigator.clipboard.writeText(lines.join("\n")); msg.textContent = `Copiada ${lines.length-1} fila(s) con el resultado y los descriptores. Pégalas en Excel o Google Sheets.`; }
   catch(err){ msg.textContent = "El navegador no permitió copiar. Selecciona la tabla y cópiala manualmente."; }
 });
 function armButton(btn, label, action){
@@ -666,7 +667,7 @@ function renderDetail(){
   if (minR < maxR) ins.push(`Criterio(s) más bajo(s) en promedio: <b>${CRITERIA.filter((c,i)=>r[i]===minR).map(c=>c.es).join(", ")}</b> (${fmtR(minR)}). Todos los criterios pesan igual.`);
   ins.push(ded > 0
     ? `Las tazas marcadas restan <b>${ded} pts</b> (${u} no uniforme(s), ${d} defectuosa(s)), equivalentes a ${fmt(ded/K,1)} puntos de calificación. Sin ellas el puntaje sería ${fmt(noDed)}.`
-    : `Ninguna taza marcada. Una taza defectuosa (que también cuenta como no uniforme) restaría 6 pts.`);
+    : `Ninguna taza marcada. Una taza no uniforme restaría 2 pts y una defectuosa 4 pts.`);
   if (Math.abs(ex-s) > 1e-9) ins.push(`El redondeo a 0.25 ${s>ex?"suma":"resta"} ${fmt(Math.abs(s-ex),4)} pts.`);
   document.getElementById("insights").innerHTML = ins.map(x=>`<li>${x}</li>`).join("");
 
@@ -750,8 +751,9 @@ window.addEventListener("hashchange", ()=>{ try { view = location.hash.slice(1);
 route();
 
 </script>
-<script src="mesa.php?v=6"></script>
-<script src="config.js?v=6"></script>
-<script src="ui.js?v=7"></script>
+<script src="mesa.php?v=8"></script>
+<script src="config.js?v=8"></script>
+<script src="evaluacion.js?v=8"></script>
+<script src="ui.js?v=8"></script>
 </body>
 </html>
