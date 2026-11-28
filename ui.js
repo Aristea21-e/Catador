@@ -53,6 +53,10 @@
     }
     item("inicio", "Panel de muestras", ICON.panel, function () { navigate("inicio"); });
     item("configurar", "Tareas y mesas", ICON.tareas, function () { navigate("configurar"); });
+    item("resultados", "Resultados", ICON.panel.replace('d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"', 'd="M4 20V10M10 20V4M16 20v-7M22 20H2"'), function () {
+      navigate("configurar");
+      setTimeout(function () { var r = document.getElementById("res-card"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
+    });
     var sep = document.createElement("div"); sep.className = "ui-sep"; side.append(sep);
     var out = item("salir", "Cerrar sesión", ICON.salir, null); out.href = "admin.php?salir=1";
     velo = document.createElement("div"); velo.className = "ui-velo"; velo.hidden = true;

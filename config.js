@@ -89,6 +89,8 @@
   vista.innerHTML =
     '<div class="cfg"><header><div class="brand"><h1>Elige tu mesa</h1>' +
     '<p>Elige la tarea y la mesa en la que vas a catar. Puedes cambiarla después desde el panel.</p></div></header>' +
+    '<div class="field" id="mesa-busca-caja" style="margin-bottom:14px"><label for="mesa-busca">Buscar mesa</label>' +
+    '<input id="mesa-busca" type="search" inputmode="numeric" placeholder="Escribe el número de mesa"></div>' +
     '<div id="mesas-lista" class="stack"></div></div>';
   var espera = document.createElement("div");
   espera.className = "view"; espera.id = "view-espera"; espera.hidden = true;
@@ -97,6 +99,7 @@
     '<button type="button" class="primary" onclick="location.reload()">Recargar</button></div></div>';
   wrap.prepend(espera); wrap.prepend(vista);
 
+  document.getElementById("mesa-busca").addEventListener("input", function () { pintarLista(); });
   document.getElementById("mesas-lista").addEventListener("click", function (e) {
     var b = e.target.closest("[data-mesa]"); if (!b) return;
     var t = ADMIN ? TAREA : buscarTarea(b.dataset.t); if (!t) return;
@@ -106,9 +109,13 @@
   });
   function pintarLista() {
     var g = ls(K_GUARDADAS) || {};
+    var q = ((document.getElementById("mesa-busca") || {}).value || "").trim().toLowerCase();
+    var caja = document.getElementById("mesa-busca-caja");
+    var total = ADMIN ? MESAS.length : totalMesas();
+    caja.hidden = total <= 8; caja.style.display = total <= 8 ? "none" : "";
     var grupos = ADMIN ? (TAREA ? [TAREA] : []) : ACTIVAS;
     document.getElementById("mesas-lista").innerHTML = grupos.map(function (t) {
-      var mesas = mesasDe(t);
+      var mesas = mesasDe(t).filter(function (m) { return !q || m.mesa.toLowerCase().indexOf(q) === 0 || (m.muestras[0] || "").toLowerCase().indexOf(q) >= 0; });
       if (!mesas.length) return "";
       return '<section><div class="mesa-chip" style="margin:0 0 10px"><b>' + esc2(t.tipo) + '</b>' +
         '<span style="font-weight:600">' + esc2(t.detalle || "") + '</span>' +
@@ -285,7 +292,13 @@
     barra.innerHTML = '<h2 id="adm-titulo">Mesas de la tarea</h2><p class="sub" id="adm-sub"></p>' +
       '<div class="presets" id="adm-mesas" style="margin-top:0"></div>' +
       '<div class="presets"><button type="button" id="adm-nueva">+ Nueva mesa</button>' +
-      '<button type="button" class="danger" id="adm-borrar">Eliminar esta mesa</button></div>';
+      '<button type="button" class="danger" id="adm-borrar">Eliminar esta mesa</button></div>' +
+      '<div class="bloque"><p class="bloque-tit">Crear varias mesas a la vez</p>' +
+      '<div class="bloque-fila"><label>Desde <input id="b-desde" type="number" min="1" max="999" value="1"></label>' +
+      '<label>Hasta <input id="b-hasta" type="number" min="1" max="999" value="10"></label>' +
+      '<label>Tazas <input id="b-tazas" type="number" min="1" max="10" value="5"></label>' +
+      '<button type="button" class="primary" id="b-crear">Crear mesas</button></div>' +
+      '<p class="sub" style="margin:6px 0 0">Se crean las que falten (máximo 100 por tarea). Luego escribe el café de cada una.</p></div>';
     tarjeta.after(barra);
 
     /* Tarjeta con los datos de la mesa: número, café y tazas */
@@ -303,6 +316,38 @@
       '</div><div class="cfg-actions"><p class="hint" id="m-hint"></p>' +
       '<button type="button" class="primary" id="m-guardar">Guardar y publicar mesa</button></div>';
     barra.after(mcard);
+
+    /* Tarjeta de resultados: lo que registraron los catadores en esta tarea */
+    var rcard = document.createElement("section");
+    rcard.className = "card"; rcard.id = "res-card";
+    rcard.innerHTML = '<div class="rank-head"><h2 style="margin:0" id="res-tit">Resultados</h2><div class="btns">' +
+      '<button type="button" id="res-act">Actualizar</button><a class="btn primary" id="res-csv" href="#">Descargar para Excel</a></div></div>' +
+      '<p class="sub" id="res-sub">Evaluaciones guardadas por los catadores.</p><div class="tablewrap" id="res-tabla"></div>';
+    mcard.after(rcard);
+    function cargarResultados() {
+      if (!TAREA) return;
+      document.getElementById("res-tit").textContent = "Resultados · " + titulo(TAREA);
+      document.getElementById("res-csv").href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id);
+      fetch("resultados.php?tarea=" + encodeURIComponent(TAREA.id), { credentials: "same-origin", cache: "no-store" })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          var filas = res.resultados || [];
+          var completas = filas.filter(function (f) { return f.completa; }).length;
+          document.getElementById("res-sub").textContent = filas.length
+            ? filas.length + " evaluación(es) · " + completas + " completa(s). Se actualiza cada 30 segundos."
+            : "Todavía no hay evaluaciones guardadas en esta tarea.";
+          document.getElementById("res-tabla").innerHTML = filas.length ? '<table><thead><tr><th>Mesa</th><th style="text-align:left">Café</th><th style="text-align:left">Catador</th><th>Puntaje</th><th>NU</th><th>DEF</th><th style="text-align:left">Estado</th><th style="text-align:left">Actualizado</th></tr></thead><tbody>' +
+            filas.map(function (f) {
+              var falta = f.r.filter(function (v) { return v === null; }).length;
+              return '<tr><td class="mono"><b>' + esc2(f.mesa) + '</b></td><td style="text-align:left">' + esc2(f.cafe || "—") + '</td><td style="text-align:left">' + esc2(f.nombre) + '</td>' +
+                '<td class="mono"><b>' + (f.puntaje === null ? "—" : Number(f.puntaje).toFixed(2)) + '</b></td><td class="mono">' + f.no_uniformes + '</td><td class="mono">' + f.defectuosas + '</td>' +
+                '<td style="text-align:left">' + (f.completa ? '<span class="pill">Completa</span>' : '<span class="tag">Faltan ' + falta + '</span>') + '</td>' +
+                '<td style="text-align:left">' + esc2(fecha(f.actualizado)) + '</td></tr>';
+            }).join("") + '</tbody></table>' : "";
+        }).catch(function () { document.getElementById("res-sub").textContent = "No se pudieron cargar los resultados."; });
+    }
+    document.getElementById("res-act").addEventListener("click", cargarResultados);
+    setInterval(function () { var v = document.getElementById("view-config"); if (v && !v.hidden && !document.hidden) cargarResultados(); }, 30000);
     var mTazas = document.getElementById("m-tazas");
     function tazasForm(v) { v = parseInt(v, 10); return isNaN(v) ? 5 : Math.min(10, Math.max(1, v)); }
     document.getElementById("m-menos").addEventListener("click", function () { mTazas.value = tazasForm(mTazas.value) - 1 || 1; });
@@ -336,7 +381,7 @@
     }
     function pintarBarra() {
       var hay = !!TAREA;
-      [barra, mcard].forEach(function (el) { el.hidden = !hay; el.style.display = hay ? "" : "none"; });
+      [barra, mcard, rcard].forEach(function (el) { el.hidden = !hay; el.style.display = hay ? "" : "none"; });
       if (!hay) return;
       document.getElementById("adm-titulo").textContent = "Mesas de la tarea: " + titulo(TAREA);
       document.getElementById("adm-mesas").innerHTML = MESAS.length ? MESAS.map(function (m) {
@@ -349,7 +394,11 @@
       var borrar = document.getElementById("adm-borrar");
       borrar.hidden = editando === null; borrar.style.display = editando === null ? "none" : "";
     }
-    function pintarTodo() { pintarTareas(); pintarBarra(); pintarCinta(); actualizarCambiar(); }
+    var ultimaTarea = null;
+    function pintarTodo() {
+      pintarTareas(); pintarBarra(); pintarCinta(); actualizarCambiar();
+      if (TAREA && TAREA.id !== ultimaTarea) { ultimaTarea = TAREA.id; cargarResultados(); }
+    }
 
     function nuevaMesa() { editando = null; llenarForm(null); }
     function seleccionarTarea(t) {
@@ -406,6 +455,26 @@
       var b = e.target.closest("[data-editar]"); if (!b) return;
       var m = buscar(b.dataset.editar); if (!m) return;
       entrar(m, true); editando = m.mesa; llenarForm(m); pintarBarra();
+    });
+    document.getElementById("b-crear").addEventListener("click", function () {
+      if (!TAREA) return;
+      var d = parseInt(document.getElementById("b-desde").value, 10), h = parseInt(document.getElementById("b-hasta").value, 10);
+      var tz = tazasForm(document.getElementById("b-tazas").value);
+      if (isNaN(d) || isNaN(h) || d < 1 || h < d) { aviso("Revisa los números: 'Desde' debe ser menor o igual que 'Hasta'.", false); return; }
+      var nueva = MESAS.slice(), creadas = 0;
+      for (var n = d; n <= h; n++) {
+        if (nueva.some(function (x) { return x.mesa === String(n); })) continue;
+        nueva.push(norm({ mesa: String(n), muestras: [""], tazas: tz })); creadas++;
+      }
+      if (!creadas) { aviso("Esas mesas ya existen en la tarea.", false); return; }
+      if (nueva.length > 100) { aviso("Una tarea puede tener hasta 100 mesas. Con este rango serían " + nueva.length + ".", false); return; }
+      nueva.sort(function (a, b) { return a.mesa.localeCompare(b.mesa, "es", { numeric: true }); });
+      enviar({ accion: "mesas", id: TAREA.id, mesas: nueva }, function (res) {
+        aplicarRespuesta(res);
+        if (editando === null && MESAS.length) { entrar(MESAS[0], true); editando = MESAS[0].mesa; llenarForm(MESAS[0]); }
+        pintarTodo();
+        aviso(creadas + " mesa(s) creadas (" + d + " a " + h + "). Ahora escribe el café de cada una.", true);
+      });
     });
     document.getElementById("adm-nueva").addEventListener("click", function () { nuevaMesa(); pintarBarra(); document.getElementById("m-num").focus(); });
     armButton(document.getElementById("adm-borrar"), "Eliminar esta mesa", function () {

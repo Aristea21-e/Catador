@@ -1,0 +1,61 @@
+<?php
+/* Guarda la evaluación de un catador (se llama sola mientras califica).
+   No requiere usuario: el catador se identifica con su nombre y un código de su celular. */
+require __DIR__ . '/lib.php';
+cva_sin_cache();
+header('Content-Type: application/json; charset=utf-8');
+function responder($code, $datos) { http_response_code($code); echo json_encode($datos, JSON_UNESCAPED_UNICODE); exit; }
+function falla($msg) { responder(400, ['ok' => false, 'error' => $msg]); }
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') responder(405, ['ok' => false, 'error' => 'Método no permitido']);
+$crudo = (string) file_get_contents('php://input');
+if (strlen($crudo) > 20000) falla('Datos demasiado grandes');
+$in = json_decode($crudo, true);
+if (!is_array($in)) falla('Datos inválidos');
+
+$tareaId = (string) ($in['tarea'] ?? '');
+$mesaNum = (string) ($in['mesa'] ?? '');
+$catador = (string) ($in['catador'] ?? '');
+$nombre = mb_substr(trim((string) ($in['nombre'] ?? '')), 0, 60);
+if (!preg_match('/^[a-f0-9]{16,32}$/', $catador)) falla('Código de catador inválido');
+if ($nombre === '') falla('Falta el nombre del catador');
+
+// La tarea debe estar activa y la mesa debe existir.
+$tarea = null; $mesa = null;
+foreach (cva_tareas_activas(cva_leer_tareas()) as $t) if ($t['id'] === $tareaId) $tarea = $t;
+if (!$tarea) falla('La tarea ya no está activa');
+foreach ($tarea['mesas'] as $m) if ((string) $m['mesa'] === $mesaNum) $mesa = $m;
+if (!$mesa) falla('La mesa ya no existe en la tarea');
+$nTazas = (int) ($mesa['tazas'] ?? 5);
+
+$ev = $in['ev'] ?? null;
+if (!is_array($ev) || !is_array($ev['r'] ?? null) || count($ev['r']) !== 8) falla('Evaluación inválida');
+$r = [];
+foreach ($ev['r'] as $v) {
+    if ($v === null) { $r[] = null; continue; }
+    $v = (int) $v; if ($v < 1 || $v > 9) falla('Calificación fuera de rango'); $r[] = $v;
+}
+$tz = array_slice(array_map('intval', is_array($ev['tz'] ?? null) ? $ev['tz'] : []), 0, $nTazas);
+while (count($tz) < $nTazas) $tz[] = 0;
+foreach ($tz as $t) if ($t < 0 || $t > 2) falla('Estado de taza inválido');
+$desc = [];
+foreach (['fr', 'ar', 'sa', 'pg', 'ac', 'bo'] as $k) {
+    $lista = is_array($ev['d'][$k] ?? null) ? $ev['d'][$k] : [];
+    $desc[$k] = array_values(array_slice(array_map(function ($x) { return mb_substr((string) $x, 0, 40); }, $lista), 0, 5));
+}
+
+$completa = !in_array(null, $r, true);
+$u = count(array_filter($tz, function ($t) { return $t === 1; }));
+$def = count(array_filter($tz, function ($t) { return $t === 2; }));
+$registro = [
+    'tarea' => $tareaId, 'tipo' => $tarea['tipo'], 'detalle' => $tarea['detalle'],
+    'mesa' => $mesaNum, 'cafe' => (string) ($mesa['muestras'][0] ?? ''),
+    'catador' => $catador, 'nombre' => $nombre, 'actualizado' => date('c'),
+    'r' => $r, 'tz' => $tz, 'd' => $desc, 'completa' => $completa,
+    'no_uniformes' => $u, 'defectuosas' => $def,
+    'puntaje' => $completa ? cva_puntaje($r, $u, $def) : null,
+];
+cva_con_evaluaciones(function (&$todas) use ($registro) {
+    $todas[$registro['tarea'] . '|' . $registro['mesa'] . '|' . $registro['catador']] = $registro;
+});
+responder(200, ['ok' => true, 'actualizado' => $registro['actualizado'], 'puntaje' => $registro['puntaje']]);

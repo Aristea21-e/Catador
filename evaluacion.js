@@ -72,6 +72,57 @@
     s.example = false;
   }
 
+  /* ---------- Quién califica (nombre una sola vez, sin usuario) ---------- */
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var yo = lsGet("cva-catador") || {};
+  if (!/^[a-f0-9]{16,32}$/.test(yo.id || "")) {
+    var b = new Uint8Array(8); (window.crypto || window.msCrypto).getRandomValues(b);
+    yo.id = Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    lsSet("cva-catador", yo);
+  }
+  var editarNombre = false;
+
+  /* ---------- Guardado en el servidor (automático) ---------- */
+  var pendientes = lsGet("cva-pendientes") || {}; // por tarea|mesa, por si se corta la señal
+  var estado = { tipo: "", txt: "" }, temporizador = null, enviando = false;
+  function programarEnvio(s) {
+    var k = config.clave; if (!k) return;
+    var partes = k.split("|");
+    pendientes[k] = { tarea: partes[0], mesa: partes.slice(1).join("|"), ev: JSON.parse(JSON.stringify(ev(s))) };
+    lsSet("cva-pendientes", pendientes);
+    clearTimeout(temporizador); temporizador = setTimeout(enviarPendientes, 700);
+    ponerEstado("va", "Guardando…");
+  }
+  function enviarPendientes() {
+    if (enviando) return;
+    var claves = Object.keys(pendientes); if (!claves.length) return;
+    if (!yo.nombre) { ponerEstado("aviso", "Escribe tu nombre arriba para guardar tu evaluación."); return; }
+    enviando = true;
+    var k = claves[0], p = pendientes[k];
+    fetch("registrar.php", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tarea: p.tarea, mesa: p.mesa, catador: yo.id, nombre: yo.nombre, ev: p.ev })
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "Respuesta inválida del servidor" }; }); })
+      .then(function (res) {
+        enviando = false;
+        if (pendientes[k] === p) delete pendientes[k];
+        lsSet("cva-pendientes", pendientes);
+        if (res.ok) {
+          var h = new Date(res.actualizado).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
+          ponerEstado("ok", "Guardado en el servidor · " + h);
+          if (Object.keys(pendientes).length) enviarPendientes();
+        } else ponerEstado("error", "No se guardó: " + (res.error || "error desconocido"));
+      })
+      .catch(function () { enviando = false; ponerEstado("aviso", "Sin conexión. Se guardará cuando vuelva la señal."); });
+  }
+  window.addEventListener("online", enviarPendientes);
+  setInterval(function () { if (Object.keys(pendientes).length) enviarPendientes(); }, 30000);
+  function ponerEstado(tipo, txt) {
+    estado = { tipo: tipo, txt: txt };
+    var el = document.getElementById("ev-sync"); if (el) { el.className = "ev-sync " + tipo; el.textContent = txt; }
+  }
+
   /* ---------- Tarjeta de evaluación ---------- */
   var tarjeta = document.createElement("section");
   tarjeta.className = "card ev-card";
@@ -81,7 +132,11 @@
   // La calificación por taza original y el registro de tazas ya no se usan.
   var original = document.querySelector("#d-grid > section.card");
   if (original) { original.hidden = true; original.style.display = "none"; }
-  var registro = document.getElementById("log"); if (registro) { var c = registro.closest("section"); c.hidden = true; c.style.display = "none"; }
+  // En la muestra solo queda la tarjeta del puntaje.
+  ["log", "tbody", "targets", "insights"].forEach(function (id) {
+    var el = document.getElementById(id); if (!el) return;
+    var c = el.closest("section"); if (c) { c.hidden = true; c.style.display = "none"; }
+  });
   var vacio = document.getElementById("d-empty"); vacio.classList.add("ev-oculto");
 
   function termometro(i, v) {
@@ -121,8 +176,14 @@
   function pintar() {
     var s = S(), e = ev(s);
     var faltan = e.r.filter(function (v) { return !(v >= 1); }).length;
-    var html = '<h2>Evaluación de la muestra</h2>' +
+    var quien = (!yo.nombre || editarNombre)
+      ? '<div class="ev-nombre"><label for="ev-nom">Tu nombre</label><p class="sub">Así queda registrada tu evaluación para el admin.</p>' +
+        '<div class="ev-nombre-fila"><input id="ev-nom" type="text" maxlength="60" autocomplete="name" placeholder="Ej. Ana Torres" value="' + e2(yo.nombre || "") + '">' +
+        '<button type="button" class="primary" id="ev-nom-ok">Guardar</button></div></div>'
+      : '<div class="ev-quien"><span>Catador: <b>' + e2(yo.nombre) + '</b></span><button type="button" class="ev-link" id="ev-nom-cambiar">Cambiar</button></div>';
+    var html = quien + '<h2>Evaluación de la muestra</h2>' +
       '<p class="sub">Califica una sola vez el café de esta mesa. 1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.</p>' +
+      '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(estado.txt) + '</p>' +
       '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>';
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
@@ -153,7 +214,7 @@
     // sin evaluación completa no hay puntaje que mostrar
     vacio.hidden = true;
   }
-  function guardar() { sincronizar(S()); persist(); openDetail(); }
+  function guardar() { var s = S(); sincronizar(s); persist(); programarEnvio(s); openDetail(); }
 
   /* ---------- Interacción ---------- */
   function fijar(i, v) {
@@ -163,6 +224,8 @@
   }
   tarjeta.addEventListener("click", function (evn) {
     var b = evn.target.closest("button"); if (!b) return;
+    if (b.id === "ev-nom-ok") { guardarNombre(); return; }
+    if (b.id === "ev-nom-cambiar") { editarNombre = true; pintar(); var i = document.getElementById("ev-nom"); if (i) i.focus(); return; }
     var e = ev(S());
     if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
     if (b.dataset.taza !== undefined) { var k = +b.dataset.taza, est = +b.dataset.est; if (e.tz[k] !== est) { e.tz[k] = est; guardar(); } return; }
@@ -201,6 +264,15 @@
     else return;
     var nuevo = tarjeta.querySelector('.termo[data-i="' + i + '"]'); if (nuevo) nuevo.focus();
   });
+  function guardarNombre() {
+    var v = (document.getElementById("ev-nom") || {}).value || "";
+    v = v.trim().slice(0, 60);
+    if (!v) { aviso2("Escribe tu nombre."); return; }
+    yo.nombre = v; lsSet("cva-catador", yo); editarNombre = false;
+    var s = S(); if (ev(s).r.some(function (x) { return x >= 1; })) programarEnvio(s);
+    pintar(); enviarPendientes();
+  }
+  tarjeta.addEventListener("keydown", function (evn) { if (evn.target.id === "ev-nom" && evn.key === "Enter") { evn.preventDefault(); guardarNombre(); } });
   function aviso2(t) {
     var d = document.createElement("div");
     d.className = "ev-aviso"; d.setAttribute("role", "status"); d.textContent = t;

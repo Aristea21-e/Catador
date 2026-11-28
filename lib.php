@@ -4,7 +4,7 @@
    para que el despliegue desde GitHub nunca los borre ni los pise. */
 
 const CVA_MAX_MUESTRAS = 24;
-const CVA_MAX_MESAS = 40;
+const CVA_MAX_MESAS = 100;
 const CVA_MAX_TAZAS = 10;
 const CVA_TIPOS = ['CLASE', 'EVALUACIÓN', 'INFORME', 'OTRO'];
 const CVA_MAX_TAREAS = 300;
@@ -103,6 +103,33 @@ function cva_guardar_tareas($d) {
 
 function cva_tareas_activas($d) {
     return array_values(array_filter($d['tareas'], function ($t) { return !empty($t['activa']); }));
+}
+
+/* ---------- Evaluaciones de los catadores ---------- */
+// Se guardan en evaluaciones.json, una por catador, tarea y mesa.
+function cva_con_evaluaciones(callable $cambio) {
+    $dir = cva_dir_datos();
+    $lock = fopen("$dir/evaluaciones.lock", 'c');
+    flock($lock, LOCK_EX); // un catador a la vez escribe el archivo
+    $f = "$dir/evaluaciones.json";
+    $d = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+    if (!is_array($d)) $d = [];
+    $res = $cambio($d);
+    if ($res !== false) file_put_contents($f, json_encode($d, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    flock($lock, LOCK_UN); fclose($lock);
+    return $res;
+}
+
+function cva_leer_evaluaciones() {
+    $f = cva_dir_datos() . '/evaluaciones.json';
+    $d = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+    return is_array($d) ? $d : [];
+}
+
+// Mismo cálculo que la página: 0.65625 × suma + 52.75 − 2 × no uniformes − 4 × defectuosas, redondeo a 0.25.
+function cva_puntaje(array $r, int $u, int $def) {
+    $exacto = 0.65625 * array_sum($r) + 52.75 - 2 * $u - 4 * $def;
+    return round($exacto * 4) / 4;
 }
 
 function cva_sin_cache() {

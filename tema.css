@@ -355,3 +355,36 @@ footer { background: transparent; border-top: 1px solid var(--line); border-radi
 .mesa-tab.otras { border-style: dashed; color: var(--accent-ink); }
 @media (hover: none) { .mesa-tab.sel:hover { background: var(--accent); border-color: var(--accent); } }
 @media (min-width: 1024px) { body.ui-con-menu .mesas-fila { margin: 0 0 14px; padding: 10px 0; } }
+
+/* La muestra solo muestra el puntaje: una sola columna */
+#d-grid { grid-template-columns: 1fr; }
+
+/* Enlaces con forma de botón */
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.btn.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+
+/* Nombre del catador y estado de guardado */
+.ev-quien { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--bg); font-size: 14px; }
+.ev-link { min-height: 32px; padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+.ev-nombre { margin: -4px 0 14px; padding: 12px; border-radius: 12px; background: var(--orange-soft); }
+.ev-nombre label { font-weight: 800; }
+.ev-nombre .sub { margin: 2px 0 8px; font-size: 13px; }
+.ev-nombre-fila { display: flex; gap: 8px; }
+.ev-nombre-fila input { flex: 1; min-width: 0; font: 16px var(--body); min-height: 46px; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--line); }
+.ev-nombre-fila input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ev-sync { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 0; }
+.ev-sync:empty { display: none; }
+.ev-sync.ok { color: var(--accent); }
+.ev-sync.ok::before { content: "✓ "; }
+.ev-sync.aviso { color: #a63a0c; }
+.ev-sync.error { color: var(--cherry); }
+
+/* Crear mesas en bloque */
+.bloque { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--bg); }
+.bloque-tit { margin: 0 0 8px; font-weight: 800; }
+.bloque-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.bloque-fila label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.bloque-fila input { width: 84px; font: 700 16px var(--body); min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); }
+@media (max-width: 640px) { .bloque-fila label { flex: 1 1 70px; } .bloque-fila input { width: 100%; } .bloque-fila button { flex: 1 1 100%; } }
+#res-card .btns { display: flex; gap: 8px; flex-wrap: wrap; }
