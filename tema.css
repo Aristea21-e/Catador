@@ -445,6 +445,8 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
 /* Atributos CVA: opciones desplegadas debajo del atributo */
 .desc-subpanel { grid-column: 1 / -1; padding: 8px 10px 10px; border-radius: 12px; background: var(--accent-soft); }
 .desc-subpanel .desc-nivel { margin: 2px 0 8px; color: var(--accent-ink); }
+.desc-subpanel .desc-sec { margin: 10px 0 6px; font-size: 11.5px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.desc-subpanel .desc-sec:first-of-type { margin-top: 2px; }
 .desc-subpanel .desc-chip.hijo { background: var(--surface); }
 .desc-subpanel .desc-chip.hijo.sel { background: #f6eefb; }
 

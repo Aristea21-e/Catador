@@ -21,7 +21,7 @@ if (!empty($_GET['csv'])) {
     fwrite($out, "\xEF\xBB\xBF"); // para que Excel lea bien las tildes
     fputcsv($out, array_merge(['Tarea', 'Formato', 'Mesa', 'Muestra', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
         'Nivel de tueste', 'Fragancia (enzimáticos)', 'Aroma (caramelizados)', 'Sabor (destilación seca)', 'Post gusto (sabores básicos)', 'Acidez', 'Cuerpo',
-        'Fragancia y aroma (Descriptive Form)', 'Sabor y post gusto (Descriptive Form)', 'Acidez (Descriptive Form)', 'Sensación en boca (Descriptive Form)', 'Actualizado']));
+        'Fragancia (descriptores)', 'Aroma (descriptores)', 'Sabor (descriptores)', 'Tipo de acidez (descriptores)', 'Sensación en boca (descriptores)', 'Actualizado']));
     foreach ($filas as $e) {
         $falta = count(array_filter($e['r'], function ($v) { return $v === null; }));
         fputcsv($out, array_merge(
@@ -31,7 +31,7 @@ if (!empty($_GET['csv'])) {
              $e['completa'] ? 'Completa' : "Faltan $falta",
              implode(', ', $e['d']['tu'] ?? []), implode(', ', $e['d']['fr']), implode(', ', $e['d']['ar']), implode(', ', $e['d']['sa']), implode(', ', $e['d']['pg']),
              implode(', ', $e['d']['ac']), implode(', ', $e['d']['bo']),
-             implode(', ', $e['d']['fc'] ?? []), implode(', ', $e['d']['sc'] ?? []), implode(', ', $e['d']['ax'] ?? []), implode(', ', $e['d']['mc'] ?? []),
+             implode(', ', $e['d']['fx'] ?? []), implode(', ', $e['d']['fc'] ?? []), implode(', ', $e['d']['sc'] ?? []), implode(', ', $e['d']['ax'] ?? []), implode(', ', $e['d']['mc'] ?? []),
              date('d/m/Y H:i', strtotime($e['actualizado']))]));
     }
     fclose($out);
