@@ -268,6 +268,12 @@ footer { background: transparent; border-top: 1px solid var(--line); border-radi
 .termo-nums button { min-height: 38px; padding: 0; border-radius: 8px; font: 800 15px var(--body); color: var(--muted); border: 1.5px solid transparent; background: transparent; }
 .termo-nums button:hover { background: var(--accent-soft); color: var(--accent-ink); }
 .termo-nums button.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+.termo-nums button.sel.frac { background: var(--accent-soft); color: var(--accent-ink); }
+.termo-fino { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px 20px; }
+.termo-fino > span { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+.termo-fino button { min-height: 34px; min-width: 58px; padding: 0 10px; border-radius: 8px; font: 800 14px var(--body); color: var(--accent-ink); border: 1.5px solid var(--line); background: var(--surface); }
+.termo-fino button:hover { border-color: var(--accent); }
+.termo-fino button.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
 .termo-escala { display: flex; justify-content: space-between; margin-left: 20px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 
 /* Descriptores */

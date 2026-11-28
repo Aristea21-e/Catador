@@ -258,17 +258,27 @@
   // Descriptive Form (1–15): la barra va de amarillo (bajo) a ámbar y rojo (alto), sin cortes por rangos
   function tono(n) { return Math.round(52 - (n - 1) / 14 * 52); } // matiz HSL: 52 amarillo → 0 rojo
   function color(n, luz) { return "hsl(" + tono(n) + ", 92%, " + (luz || 50) + "%)"; }
+  // Formato 1–15: notas en cuartos de punto (1, 1.25, 1.50, 1.75, 2…). Formato 1–9: enteros.
+  function paso() { return escala() === 15 ? 0.25 : 1; }
+  function cuarto(v) { var p = paso(); return Math.round(v / p) * p; }
+  function fmtNota(v) { return v % 1 ? v.toFixed(2) : String(v); }
+  window.cvaFmtNota = fmtNota;
   function termometro(i, v) {
-    var max = escala(), pct = v ? v / max * 100 : 0, c15 = max === 15;
+    var max = escala(), pct = v ? (v - 0.5) / max * 100 : 0, c15 = max === 15; // la marca cae sobre el número elegido
+    var base = v ? Math.floor(v) : 0;
     var nums = []; for (var n = 1; n <= max; n++) nums.push(n);
     return '<div class="termo' + (c15 ? " t15" : "") + '" role="slider" tabindex="0" data-i="' + i + '" aria-label="' + e2(CRITERIA[i].es) + '" aria-valuemin="1" aria-valuemax="' + max + '" aria-valuenow="' + (v || "") + '"' + (v ? "" : ' aria-valuetext="Sin calificar"') + '>' +
       '<span class="termo-bulbo' + (v ? " on" : "") + '"' + (c15 && v ? ' style="background:' + color(v) + '"' : "") + '></span>' +
       '<span class="termo-tubo"><span class="termo-tapa" style="left:' + pct + '%"></span>' +
       (v ? '<span class="termo-marca" style="left:' + pct + '%' + (c15 ? ";border-color:" + color(v, 42) : "") + '"></span>' : "") + '</span></div>' +
       '<div class="termo-nums n' + max + '">' + nums.map(function (n) {
-        var sel = n === v; // el color va solo en la barra
-        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel" aria-pressed="true"' : "") + '>' + n + '</button>';
+        var sel = n === base; // el color va solo en la barra
+        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel' + (v % 1 ? " frac" : "") + '" aria-pressed="true"' : "") + '>' + n + '</button>';
       }).join("") + '</div>' +
+      (v && c15 ? '<div class="termo-fino"><span>Ajuste fino</span>' + [0, 0.25, 0.5, 0.75].filter(function (q) { return base + q <= max; }).map(function (q) {
+        var x = base + q;
+        return '<button type="button" data-i="' + i + '" data-v="' + x + '"' + (x === v ? ' class="sel" aria-pressed="true"' : "") + '>' + fmtNota(x) + '</button>';
+      }).join("") + '</div>' : "") +
       '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>';
   }
   window.cvaColor15 = color;
@@ -349,7 +359,7 @@
       (escala() === 15 ? tueste(e) : "");
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
-      html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v || "—") + '</b></div>' + termometro(i, v) + '</div>';
+      html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v ? fmtNota(v) : "—") + '</b></div>' + termometro(i, v) + '</div>';
       if (escala() === 15 && FUSION[i]) html += grupo(FUSION[i], e);
       else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
     });
@@ -383,7 +393,7 @@
 
   /* ---------- Interacción ---------- */
   function fijar(i, v) {
-    var e = ev(S()); v = Math.min(escala(), Math.max(1, v));
+    var e = ev(S()); v = cuarto(Math.min(escala(), Math.max(1, v)));
     if (e.r[i] === v) return;
     e.r[i] = v; guardar();
   }
@@ -419,7 +429,7 @@
   function valorDesde(el, x) {
     var r = el.querySelector(".termo-tubo").getBoundingClientRect();
     var f = (x - r.left) / r.width;
-    var max = escala(); return Math.min(max, Math.max(1, Math.ceil(f * max)));
+    var max = escala(); return Math.min(max, Math.max(1, cuarto(f * max + 0.5)));
   }
   tarjeta.addEventListener("pointerdown", function (evn) {
     var t = evn.target.closest(".termo"); if (!t) return;
@@ -434,8 +444,8 @@
   tarjeta.addEventListener("keydown", function (evn) {
     var t = evn.target.closest(".termo"); if (!t) return;
     var i = +t.dataset.i, v = ev(S()).r[i] || Math.ceil(escala() / 2);
-    if (evn.key === "ArrowRight" || evn.key === "ArrowUp") { evn.preventDefault(); fijar(i, v + 1); }
-    else if (evn.key === "ArrowLeft" || evn.key === "ArrowDown") { evn.preventDefault(); fijar(i, v - 1); }
+    if (evn.key === "ArrowRight" || evn.key === "ArrowUp") { evn.preventDefault(); fijar(i, v + paso()); }
+    else if (evn.key === "ArrowLeft" || evn.key === "ArrowDown") { evn.preventDefault(); fijar(i, v - paso()); }
     else return;
     var nuevo = tarjeta.querySelector('.termo[data-i="' + i + '"]'); if (nuevo) nuevo.focus();
   });

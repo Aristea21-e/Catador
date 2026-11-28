@@ -35,7 +35,10 @@ if (!is_array($ev) || !is_array($ev['r'] ?? null) || count($ev['r']) !== 8) fall
 $r = [];
 foreach ($ev['r'] as $v) {
     if ($v === null) { $r[] = null; continue; }
-    $v = (int) $v; if ($v < 1 || $v > cva_escala($tarea)) falla('Calificación fuera de rango'); $r[] = $v;
+    // 1–15: cuartos de punto (1, 1.25, 1.5, 1.75…); 1–9: enteros
+    $v = cva_escala($tarea) === 15 ? round((float) $v * 4) / 4 : (float) round((float) $v);
+    if ($v < 1 || $v > cva_escala($tarea)) falla('Calificación fuera de rango');
+    $r[] = ($v == floor($v)) ? (int) $v : $v;
 }
 $tz = array_slice(array_map('intval', is_array($ev['tz'] ?? null) ? $ev['tz'] : []), 0, $nTazas);
 while (count($tz) < $nTazas) $tz[] = 0;
