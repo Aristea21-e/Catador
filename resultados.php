@@ -5,6 +5,11 @@ cva_sin_cache();
 if (!cva_es_admin()) { http_response_code(401); header('Content-Type: application/json; charset=utf-8'); echo '{"ok":false,"error":"Solo para el admin"}'; exit; }
 
 $tareaId = (string) ($_GET['tarea'] ?? '');
+// Une lo nuevo con lo que se guardó antes en grupos aparte (con el nombre único de cada concepto)
+function junta(array $a, array $b) {
+    $ren = ['Áspera' => 'Áspero', 'Aceitosa' => 'Oleoso', 'Secante' => 'Astringente', 'Metálica' => 'Metálico'];
+    return array_values(array_unique(array_merge($a, array_map(function ($x) use ($ren) { return $ren[$x] ?? $x; }, $b))));
+}
 $CRIT = ['Fragancia', 'Aroma', 'Sabor', 'Post gusto', 'Acidez', 'Dulzor', 'Sensación en boca', 'General'];
 $filas = array_values(array_filter(cva_leer_evaluaciones(), function ($e) use ($tareaId) { return $e['tarea'] === $tareaId; }));
 foreach ($filas as &$e) { if (!isset($e['muestra'])) { $e['muestra'] = '001'; $e['im'] = 0; } } // registros antiguos
@@ -20,8 +25,7 @@ if (!empty($_GET['csv'])) {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // para que Excel lea bien las tildes
     fputcsv($out, array_merge(['Tarea', 'Formato', 'Mesa', 'Muestra', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
-        'Nivel de tueste', 'Fragancia', 'Aroma', 'Sabor', 'Post gusto (sabores básicos)', 'Acidez', 'Cuerpo',
-        'Tipo de acidez (descriptores)', 'Sensación en boca (descriptores)', 'Notas', 'Actualizado']));
+        'Nivel de tueste', 'Fragancia', 'Aroma', 'Sabor', 'Post gusto (sabores básicos)', 'Tipo de acidez', 'Cuerpo y sensación en boca', 'Notas', 'Actualizado']));
     foreach ($filas as $e) {
         $falta = count(array_filter($e['r'], function ($v) { return $v === null; }));
         fputcsv($out, array_merge(
@@ -30,8 +34,7 @@ if (!empty($_GET['csv'])) {
             [count($e['tz']), $e['no_uniformes'], $e['defectuosas'], $e['puntaje'] === null ? '' : number_format($e['puntaje'], 2, '.', ''),
              $e['completa'] ? 'Completa' : "Faltan $falta",
              implode(', ', $e['d']['tu'] ?? []), implode(', ', array_unique(array_merge($e['d']['fr'], $e['d']['fx'] ?? []))), implode(', ', array_unique(array_merge($e['d']['ar'], $e['d']['fc'] ?? []))), implode(', ', array_unique(array_merge($e['d']['sa'], $e['d']['sc'] ?? []))), implode(', ', $e['d']['pg']),
-             implode(', ', $e['d']['ac']), implode(', ', $e['d']['bo']),
-             implode(', ', $e['d']['ax'] ?? []), implode(', ', $e['d']['mc'] ?? []),
+             implode(', ', junta($e['d']['ac'], $e['d']['ax'] ?? [])), implode(', ', junta($e['d']['bo'], $e['d']['mc'] ?? [])),
              $e['n'] ?? '', date('d/m/Y H:i', strtotime($e['actualizado']))]));
     }
     fclose($out);

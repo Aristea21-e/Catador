@@ -784,14 +784,13 @@
     var msg = document.getElementById("copy-msg");
     if (ADMIN) { location.href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id); msg.textContent = "Descargando el archivo para Excel con todas las evaluaciones."; return; }
     var cab = ["Tarea", "Mesa", "Muestra", "Café"].concat(CRITERIA.map(function (c) { return c.es; }),
-      ["Tazas", "No uniformes", "Defectuosas", "Puntaje", "Nivel de tueste", "Fragancia", "Aroma", "Sabor", "Post gusto (sabores básicos)", "Acidez", "Cuerpo",
-        "Tipo de acidez (descriptores)", "Sensación en boca (descriptores)"]);
+      ["Tazas", "No uniformes", "Defectuosas", "Puntaje", "Nivel de tueste", "Fragancia", "Aroma", "Sabor", "Post gusto (sabores básicos)", "Tipo de acidez", "Cuerpo y sensación en boca"]);
     var filas = [cab.join("\t")];
     datosResumen().forEach(function (x) {
       if (x.score === null) return;
-      var d = x.desc || {}, j = function (k) { var v = (d[k] || []).slice(), viejo = { fr: "fx", ar: "fc", sa: "sc" }[k]; (d[viejo] || []).forEach(function (y) { if (v.indexOf(y) < 0) v.push(y); }); return v.join(", "); };
+      var d = x.desc || {}, j = function (k) { var v = (d[k] || []).slice(), viejo = { fr: "fx", ar: "fc", sa: "sc", ac: "ax", bo: "mc" }[k]; (d[viejo] || []).forEach(function (y) { if (v.indexOf(y) < 0) v.push(y); }); return v.join(", "); };
       filas.push([titulo(TAREA), x.mesa, x.cod, x.cafe].concat(x.r.map(function (v) { return +v.toFixed(2); }),
-        [x.tazas, x.u, x.d, x.score, j("tu"), j("fr"), j("ar"), j("sa"), j("pg"), j("ac"), j("bo"), j("ax"), j("mc")]).join("\t"));
+        [x.tazas, x.u, x.d, x.score, j("tu"), j("fr"), j("ar"), j("sa"), j("pg"), j("ac"), j("bo")]).join("\t"));
     });
     var hecho = function () { msg.textContent = "Copiada(s) " + (filas.length - 1) + " muestra(s). Pégalas en Excel o Google Sheets."; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(filas.join("\n")).then(hecho, function () { msg.textContent = "El navegador no permitió copiar."; });

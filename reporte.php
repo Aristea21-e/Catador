@@ -113,7 +113,8 @@ function radar($valores, $max, $etiquetas) {
 /* Texto de notas armado con los descriptores (como "Notas: Frutos secos, Base: Nueces…") */
 function juntar($ev, $claves) {
     $c = [];
-    foreach ($ev as $e) foreach ($claves as $k) foreach (($e['d'][$k] ?? []) as $x) $c[$x] = ($c[$x] ?? 0) + 1;
+    $ren = ['Áspera' => 'Áspero', 'Aceitosa' => 'Oleoso', 'Secante' => 'Astringente', 'Metálica' => 'Metálico']; // mismo concepto, un solo nombre
+    foreach ($ev as $e) foreach ($claves as $k) foreach (($e['d'][$k] ?? []) as $x) { $x = $ren[$x] ?? $x; $c[$x] = ($c[$x] ?? 0) + 1; }
     arsort($c);
     return $c;
 }
