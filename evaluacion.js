@@ -13,19 +13,25 @@
      cálculo original del puntaje no cambia.
    ===================================================================== */
 (function cvaEvaluacion(ADMIN) {
+  // Opciones que se despliegan al elegir estos descriptores (iguales en todos los grupos)
+  var OP_FLORAL = [["Jazmín", "🤍"], ["Lavanda", "🪻"], ["Té negro", "🫖"], ["Manzanilla", "🌼"]];
+  var OP_FRUTAL = [["Pasas", "🍇"], ["Durazno", "🍑"], ["Uva", "🍇"], ["Tamarindo", "🟤"], ["Mango", "🥭"], ["Cereza", "🍒"],
+                   ["Arándano", "🫐"], ["Fresa", "🍓"], ["Frambuesa", "🍓"], ["Zarzamora", "🫐"], ["Higo", "🟣"], ["Mandarina", "🍊"]];
+  var OP_VERDE = [["Té verde", "🍵"], ["Menta", "🌱"], ["Romero", "🌿"]];
+  var OP_CEREAL = [["Trigo", "🌾"], ["Malta", "🍺"], ["Maíz", "🌽"]];
   var AROMAS = [
     { g: "Enzimáticos", niveles: [
-      ["Muy complejo", [["Floral", "🌸"], ["Miel", "🍯"], ["Flor de café", "🌼"], ["Té de rosas", "🌹"]]],
-      ["Complejo", [["Frutal", "🍓"], ["Manzana", "🍎"], ["Limón", "🍋"], ["Albaricoque", "🍑"]]],
-      ["Básico", [["Vegetal", "🥬"], ["Papa", "🥔"], ["Guisante", "🫛"], ["Pepino", "🥒"]]]] },
+      ["Muy complejo", [["Floral", "🌸", OP_FLORAL], ["Miel", "🍯"], ["Flor de café", "🌼"], ["Té de rosas", "🌹"]]],
+      ["Complejo", [["Frutal", "🍓", OP_FRUTAL], ["Manzana", "🍎"], ["Limón", "🍋"], ["Albaricoque", "🍑"]]],
+      ["Básico", [["Verde/vegetal", "🥬", OP_VERDE], ["Papa", "🥔"], ["Guisante", "🫛"], ["Pepino", "🥒"]]]] },
     { g: "Caramelizados", niveles: [
       ["Muy complejo", [["Mantequilla", "🧈"], ["Vainilla", "🍦"], ["Caramelo", "🍬"]]],
       ["Complejo", [["Almendras", "🌰"], ["Nueces", "🌰"], ["Avellanas", "🌰"]]],
       ["Básico", [["Pan tostado", "🍞"], ["Chocolate bitter", "🍫"], ["Maní tostado", "🥜"]]]] },
     { g: "Destilación seca", niveles: [
       ["Muy complejo", [["Semilla de cilantro", "🌿"], ["Jarabe de maple", "🍁"], ["Clavo de olor", "🫙"]]],
-      ["Complejo", [["Malta", "🌾"], ["Pimienta", "🧂"], ["Grosella negra", "🫐"]]],
-      ["Básico", [["Cedro", "🌲"], ["Café tostado", "☕"], ["Tabaco", "🍂"]]]] }
+      ["Complejo", [["Cereal", "🌾", OP_CEREAL], ["Pimienta", "🧂"], ["Grosella negra", "🫐"]]],
+      ["Básico", [["Cedro", "🌲"], ["Café tostado", "☕"], ["Tabaco", "🍂"], ["Maderado", "✏️", null, "lápiz tajado"]]]] }
   ];
   var BASICOS = [["Salado", "🧂"], ["Amargo", "☕"], ["Ácido", "🍋"], ["Umami", "🍄"], ["Dulce", "🍭"]];
   var ACIDEZ = [["Neutra", "⚪"], ["Leve", "🍃"], ["Suave", "☁️"], ["Melosa", "🍯"], ["Jugosa", "🍊"], ["Vinosa", "🍷"], ["Brillante", "✨"], ["Acre", "⚠️", 1], ["Agrio", "😖", 1]];
@@ -43,17 +49,12 @@
   /* Descriptores del formato 1–15 (rueda de sabores SCA). Los mismos para fragancia, aroma y sabor.
      Cada atributo puede tener secciones: [nombre de la sección, [opciones]] */
   var CVA_ATRIB = [
-    ["Floral", "🌸", [["Floral", [["Té negro", "🫖"], ["Manzanilla", "🌼"], ["Rosa", "🌹"], ["Jazmín", "🤍"], ["Azahar", "💮"], ["Lavanda", "🪻"]]]]],
-    ["Frutal", "🍓", [
-      ["Bayas", [["Mora", "🫐"], ["Frambuesa", "🍓"], ["Arándano", "🫐"], ["Fresa", "🍓"]]],
-      ["Fruta seca", [["Pasas", "🍇"], ["Ciruela pasa", "🟣"], ["Higo", "🟤"], ["Dátil", "🌴"]]],
-      ["Otras frutas", [["Coco", "🥥"], ["Cereza", "🍒"], ["Granada", "🔴"], ["Piña", "🍍"], ["Uva", "🍇"], ["Manzana", "🍎"], ["Durazno", "🍑"], ["Pera", "🍐"], ["Mango", "🥭"], ["Maracuyá", "🟡"], ["Frutos tropicales", "🌴"]]],
-      ["Cítricos", [["Toronja", "🍊"], ["Naranja", "🍊"], ["Limón", "🍋"], ["Lima", "🍈"], ["Mandarina", "🍊"]]]]],
+    ["Floral", "🌸", OP_FLORAL],
+    ["Frutal", "🍓", OP_FRUTAL],
     ["Ácido/fermentado", "🧪", [
       ["Ácido", [["Ácido agrio", "🍋"], ["Ácido acético", "🫙"], ["Ácido cítrico", "🍊"], ["Ácido málico", "🍏"], ["Ácido butírico", "🧀"], ["Ácido isovalérico", "🧦"]]],
       ["Alcohol/fermentado", [["Vinoso", "🍷"], ["Whisky", "🥃"], ["Ron", "🥃"], ["Fermentado", "🫧"], ["Sobremaduro", "🍌"]]]]],
-    ["Verde/vegetal", "🌿", [
-      ["Verde/vegetal", [["Aceite de oliva", "🫒"], ["Crudo", "🌱"], ["Inmaduro", "🟢"], ["Vaina de arveja", "🫛"], ["Fresco", "🍃"], ["Verde oscuro", "🥬"], ["Vegetal", "🥦"], ["Heno", "🌾"], ["Herbáceo", "🌿"], ["Leguminoso", "🫘"]]]]],
+    ["Verde/vegetal", "🌿", OP_VERDE],
     ["Tostado", "🔥", [
       ["Tabaco", [["Tabaco de pipa", "🪈"], ["Tabaco", "🍂"]]],
       ["Quemado", [["Acre", "💨"], ["Ceniza", "🩶"], ["Ahumado", "🌫️"], ["Tostado oscuro", "☕"]]],
@@ -76,7 +77,7 @@
   var EXTRA15 = {
     0: { k: "fx", titulo: "Fragancia · Descriptores", max: 5, tipo: "cva", lista: CVA_ATRIB },
     1: { k: "fc", titulo: "Aroma · Descriptores", max: 5, tipo: "cva", lista: CVA_ATRIB },
-    2: { k: "sc", titulo: "Sabor · Descriptores", max: 5, tipo: "cva", lista: CVA_ATRIB },
+    2: { k: "sc", titulo: "Sabor · Descriptores", max: 5, tipo: "cva", lista: CVA_ATRIB.concat([["Maderado", "✏️", null, "lápiz tajado"]]) },
     4: { k: "ax", titulo: "Tipo de acidez · Descriptores", max: 1, tipo: "cva", lista: CVA_ACIDEZ },
     6: { k: "mc", titulo: "Sensación en boca · Descriptores", max: 2, tipo: "cva", lista: CVA_BOCA }
   };
@@ -104,7 +105,11 @@
     return todos.filter(function (g) { return g.k === k; })[0];
   }
   var ICONO = {}, FAMILIA = {};
-  AROMAS.forEach(function (g, f) { g.niveles.forEach(function (n) { n[1].forEach(function (d) { ICONO[d[0]] = d[1]; FAMILIA[d[0]] = f; }); }); });
+  AROMAS.forEach(function (g, f) { g.niveles.forEach(function (n) { n[1].forEach(function (d) {
+    ICONO[d[0]] = d[1]; FAMILIA[d[0]] = f;
+    opcionesDe(d).forEach(function (h) { if (!ICONO[h[0]]) ICONO[h[0]] = h[1]; FAMILIA[h[0]] = f; });
+    if (d[2] && !HIJOS[d[0]]) HIJOS[d[0]] = opcionesDe(d).map(function (h) { return h[0]; });
+  }); }); });
   ACIDEZ.concat(CUERPO).forEach(function (d) { ICONO[d[0]] = d[1]; });
   BASICOS.forEach(function (d) { ICONO[d[0]] = d[1]; });
   CVA_ATRIB.concat(CVA_ACIDEZ, CVA_BOCA).forEach(function (d) { if (!ICONO[d[0]]) ICONO[d[0]] = d[1]; opcionesDe(d).forEach(function (h) { if (!ICONO[h[0]]) ICONO[h[0]] = h[1]; }); });
@@ -246,6 +251,21 @@
           grano(t[1]) + '<span>' + e2(t[0]) + '</span></button>';
       }).join("") + '</div></div>';
   }
+  // Fila de descriptores; los que tienen opciones las despliegan debajo al elegirlos
+  function chipsConOpciones(lista, elegidos, k) {
+    return '<div class="desc-chips">' + lista.map(function (d) {
+      var hijos = opcionesDe(d), on = elegidos.indexOf(d[0]) >= 0;
+      var abierto = hijos.length && (on || hijos.some(function (h) { return elegidos.indexOf(h[0]) >= 0; }));
+      var c = chip(d[0], d[1], on, false, k, hijos.length ? (abierto ? "Opciones abajo ▾" : "Toca para ver opciones") : d[3]);
+      if (!abierto) return c;
+      var secs = seccionesDe(d), varias = secs.length > 1 || (secs[0] && secs[0][0] && secs[0][0] !== d[0]);
+      return c + '<div class="desc-subpanel"><p class="desc-nivel">' + e2(d[0]) + ': elige las que apliquen</p>' +
+        secs.map(function (sc) {
+          return (varias && sc[0] ? '<p class="desc-sec">' + e2(sc[0]) + '</p>' : '') + '<div class="desc-chips">' +
+            sc[1].map(function (h) { return chip(h[0], h[1], elegidos.indexOf(h[0]) >= 0, !!sc[2], k, null, true); }).join("") + '</div>';
+        }).join("") + '</div>';
+    }).join("") + '</div>';
+  }
   function grupo(G, e) {
     var elegidos = e.d[G.k];
     var cuenta = G.max === 1 ? "Elige uno" : "Hasta " + G.max + " · " + elegidos.length + " elegido" + (elegidos.length === 1 ? "" : "s");
@@ -253,22 +273,11 @@
       '<span class="desc-cuenta">' + cuenta + '</span>' +
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
     if (G.tipo === "cva") { // como en la hoja: al tocar un atributo con opciones, se despliegan debajo
-      html += '<div class="desc-chips">' + G.lista.map(function (d) {
-        var hijos = opcionesDe(d), on = elegidos.indexOf(d[0]) >= 0;
-        var abierto = hijos.length && (on || hijos.some(function (h) { return elegidos.indexOf(h[0]) >= 0; }));
-        var c = chip(d[0], d[1], on, false, G.k, hijos.length ? (abierto ? "Opciones abajo ▾" : "Toca para ver opciones") : d[3]);
-        if (!abierto) return c;
-        var secs = seccionesDe(d), varias = secs.length > 1 || (secs[0] && secs[0][0] && secs[0][0] !== d[0]);
-        return c + '<div class="desc-subpanel"><p class="desc-nivel">' + e2(d[0]) + ': elige las que apliquen</p>' +
-          secs.map(function (sc) {
-            return (varias && sc[0] ? '<p class="desc-sec">' + e2(sc[0]) + '</p>' : '') + '<div class="desc-chips">' +
-              sc[1].map(function (h) { return chip(h[0], h[1], elegidos.indexOf(h[0]) >= 0, !!sc[2], G.k, null, true); }).join("") + '</div>';
-          }).join("") + '</div>';
-      }).join("") + '</div>';
+      html += chipsConOpciones(G.lista, elegidos, G.k);
     } else if (G.tipo === "familia") {
       AROMAS[G.fam].niveles.forEach(function (n) {
-        html += '<p class="desc-nivel">' + e2(n[0]) + '</p><div class="desc-chips">' +
-          n[1].map(function (d) { return chip(d[0], d[1], elegidos.indexOf(d[0]) >= 0, false, G.k); }).join("") + '</div>';
+        html += '<p class="desc-nivel">' + e2(n[0]) + '</p>' +
+          chipsConOpciones(n[1], elegidos, G.k);
       });
     } else {
       var pos = G.lista.filter(function (d) { return !d[2]; }), neg = G.lista.filter(function (d) { return d[2]; });
