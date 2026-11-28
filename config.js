@@ -19,6 +19,12 @@ var CVA_CONFIG = {
   var admin = /[?&]admin(=|&|$)/.test(location.search);
   var valido = CFG && Array.isArray(CFG.muestras) && CFG.muestras.length > 0;
 
+  function firma() {
+    var names = CFG.muestras.slice(0, MAX_SAMPLES).map(function (n) { return String(n == null ? "" : n); });
+    var mesa = String(CFG.mesa == null ? "" : CFG.mesa).trim() || "—";
+    return JSON.stringify([mesa, names]);
+  }
+
   function aplicar(configured) {
     var names = CFG.muestras.slice(0, MAX_SAMPLES).map(function (n) { return String(n == null ? "" : n); });
     var mesa = String(CFG.mesa == null ? "" : CFG.mesa).trim() || "—";
@@ -31,8 +37,8 @@ var CVA_CONFIG = {
   }
 
   if (admin) {
-    // El admin trabaja como antes; si aún no configuró nada, el formulario se llena con lo publicado.
-    if (valido && !config.configured) aplicar(false);
+    // El admin ve siempre lo último publicado (sin borrar sus tazas).
+    if (valido && config.sig !== firma()) aplicar(!!config.configured);
 
     var btn = document.createElement("button");
     btn.type = "button";
