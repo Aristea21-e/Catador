@@ -4,6 +4,7 @@
    para que el despliegue desde GitHub nunca los borre ni los pise. */
 
 const CVA_MAX_MUESTRAS = 24;
+const CVA_MAX_MESAS = 40;
 
 function cva_dir_datos() {
     static $dir = null;
@@ -53,22 +54,26 @@ function cva_guardar_clave($clave) {
     return $ok !== false;
 }
 
-function cva_mesa_por_defecto() {
-    return ['mesa' => '1', 'muestras' => ['Muestra A', 'Muestra B', 'Muestra C', '', '', '']];
+function cva_mesas_por_defecto() {
+    return ['mesas' => [['mesa' => '1', 'muestras' => ['Muestra A', 'Muestra B', 'Muestra C', '', '', '']]]];
 }
 
-function cva_leer_mesa() {
-    $f = cva_dir_datos() . '/mesa.json';
-    if (is_file($f)) {
-        $m = json_decode((string) file_get_contents($f), true);
-        if (is_array($m) && isset($m['mesa'], $m['muestras']) && is_array($m['muestras'])) return $m;
+function cva_leer_mesas() {
+    $dir = cva_dir_datos();
+    if (is_file("$dir/mesas.json")) {
+        $d = json_decode((string) file_get_contents("$dir/mesas.json"), true);
+        if (is_array($d) && isset($d['mesas']) && is_array($d['mesas'])) return $d;
     }
-    return cva_mesa_por_defecto();
+    if (is_file("$dir/mesa.json")) { // formato anterior: una sola mesa
+        $m = json_decode((string) file_get_contents("$dir/mesa.json"), true);
+        if (is_array($m) && isset($m['mesa'], $m['muestras'])) return ['mesas' => [$m]];
+    }
+    return cva_mesas_por_defecto();
 }
 
-function cva_guardar_mesa($m) {
-    $json = json_encode($m, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-    return file_put_contents(cva_dir_datos() . '/mesa.json', $json, LOCK_EX) !== false;
+function cva_guardar_mesas($d) {
+    $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    return file_put_contents(cva_dir_datos() . '/mesas.json', $json, LOCK_EX) !== false;
 }
 
 function cva_sin_cache() {
