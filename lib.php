@@ -5,6 +5,9 @@
 
 const CVA_MAX_MUESTRAS = 24;
 const CVA_MAX_MESAS = 40;
+const CVA_TIPOS = ['CLASE', 'EVALUACIÓN', 'INFORME', 'OTRO'];
+const CVA_MAX_TAREAS = 300;
+date_default_timezone_set('America/Lima');
 
 function cva_dir_datos() {
     static $dir = null;
@@ -74,6 +77,31 @@ function cva_leer_mesas() {
 function cva_guardar_mesas($d) {
     $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     return file_put_contents(cva_dir_datos() . '/mesas.json', $json, LOCK_EX) !== false;
+}
+
+/* ---------- Tareas: cada una agrupa sus mesas; el admin activa las que quiera ---------- */
+function cva_leer_tareas() {
+    $dir = cva_dir_datos();
+    if (is_file("$dir/tareas.json")) {
+        $d = json_decode((string) file_get_contents("$dir/tareas.json"), true);
+        if (is_array($d) && isset($d['tareas']) && is_array($d['tareas'])) return $d;
+    }
+    // Primera vez: lo publicado antes pasa a ser una tarea activa.
+    $fuente = is_file("$dir/mesas.json") ? "$dir/mesas.json" : (is_file("$dir/mesa.json") ? "$dir/mesa.json" : null);
+    return ['tareas' => [[
+        'id' => 'inicial', 'tipo' => 'OTRO', 'detalle' => 'Tarea inicial',
+        'creada' => date('c', $fuente ? filemtime($fuente) : time()),
+        'activa' => true, 'mesas' => cva_leer_mesas()['mesas'],
+    ]]];
+}
+
+function cva_guardar_tareas($d) {
+    $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    return file_put_contents(cva_dir_datos() . '/tareas.json', $json, LOCK_EX) !== false;
+}
+
+function cva_tareas_activas($d) {
+    return array_values(array_filter($d['tareas'], function ($t) { return !empty($t['activa']); }));
 }
 
 function cva_sin_cache() {
