@@ -75,9 +75,6 @@
   var CVA_BOCA = [["Áspera", "🪨", [], "arenosa, calcárea"], ["Aceitosa", "🫒"], ["Suave", "🎀", [], "aterciopelada, sedosa, almibarada"], ["Secante", "🍵"], ["Metálica", "🔩"]];
   // Grupos extra que van debajo de los existentes cuando la tarea usa la escala 1–15
   var EXTRA15 = {
-    0: { k: "fx", titulo: "Fragancia · Descriptores", max: 5, tipo: "cva", lista: CVA_ATRIB },
-    1: { k: "fc", titulo: "Aroma · Descriptores", max: 5, tipo: "cva", lista: CVA_ATRIB },
-    2: { k: "sc", titulo: "Sabor · Descriptores", max: 5, tipo: "cva", lista: CVA_ATRIB.concat([["Maderado", "✏️", null, "lápiz tajado"]]) },
     4: { k: "ax", titulo: "Tipo de acidez · Descriptores", max: 1, tipo: "cva", lista: CVA_ACIDEZ },
     6: { k: "mc", titulo: "Sensación en boca · Descriptores", max: 2, tipo: "cva", lista: CVA_BOCA }
   };
@@ -115,6 +112,31 @@
   CVA_ATRIB.concat(CVA_ACIDEZ, CVA_BOCA).forEach(function (d) { if (!ICONO[d[0]]) ICONO[d[0]] = d[1]; opcionesDe(d).forEach(function (h) { if (!ICONO[h[0]]) ICONO[h[0]] = h[1]; }); });
   window.CVA_ICONO = ICONO;
 
+  /* Formato 1–15: fragancia, aroma y sabor en un solo grupo cada uno.
+     Primero su familia (enzimáticos, caramelizados o destilación seca) y luego
+     los demás descriptores de la rueda, sin repetir ninguno. */
+  var MISMO = { "Nuez": "Nueces", "Avellana": "Avellanas", "Almendra": "Almendras", "Maní": "Maní tostado", "Chocolate oscuro": "Chocolate bitter" };
+  function clave(n) { n = MISMO[n] || n; return n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  var FUSION = {}, HIJOS_K = {};
+  [["fr", "Fragancia"], ["ar", "Aroma"], ["sa", "Sabor"]].forEach(function (x, f) {
+    var vistos = {}, hijos = {};
+    function marca(n) { vistos[clave(n)] = 1; }
+    function visto(n) { return !!vistos[clave(n)]; }
+    AROMAS[f].niveles.forEach(function (n) { n[1].forEach(function (d) { marca(d[0]); opcionesDe(d).forEach(function (h) { marca(h[0]); }); if (d[2]) hijos[d[0]] = opcionesDe(d).map(function (h) { return h[0]; }); }); });
+    var otros = [];
+    CVA_ATRIB.forEach(function (d) {
+      if (visto(d[0])) return;
+      var secs = seccionesDe(d).map(function (sc) { return [sc[0], sc[1].filter(function (h) { return !visto(h[0]); }), sc[2]]; }).filter(function (sc) { return sc[1].length; });
+      secs.forEach(function (sc) { sc[1].forEach(function (h) { marca(h[0]); }); });
+      marca(d[0]);
+      var nuevo = [d[0], d[1], secs];
+      hijos[d[0]] = opcionesDe(nuevo).map(function (h) { return h[0]; });
+      otros.push(nuevo);
+    });
+    FUSION[f] = { k: x[0], titulo: x[1] + " · Descriptores", max: 5, tipo: "fusion", niveles: AROMAS[f].niveles.concat([["Más descriptores", otros]]) };
+    HIJOS_K[x[0]] = hijos;
+  });
+
   function e2(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   /* ---------- Datos de la evaluación (se guardan dentro de la muestra) ---------- */
@@ -128,6 +150,13 @@
       s.ev.d = { fr: [], ar: [], sa: [], ac: s.ev.d.ac || [], bo: s.ev.d.bo || [] };
       viejos.forEach(function (d) { var k = ["fr", "ar", "sa"][FAMILIA[d]]; if (k && s.ev.d[k].indexOf(d) < 0 && s.ev.d[k].length < 5) s.ev.d[k].push(d); });
     }
+    [["fx", "fr"], ["fc", "ar"], ["sc", "sa"]].forEach(function (p) { // antes iban en grupos aparte; ahora en uno solo
+      var de = s.ev.d[p[0]];
+      if (!Array.isArray(de) || !de.length) return;
+      var a = Array.isArray(s.ev.d[p[1]]) ? s.ev.d[p[1]] : (s.ev.d[p[1]] = []);
+      de.forEach(function (d) { if (a.indexOf(d) < 0 && a.length < 5) a.push(d); });
+      s.ev.d[p[0]] = [];
+    });
     var idx = samples.indexOf(s);
     var n = window.cvaTazas && idx >= 0 ? window.cvaTazas(idx) : MAX_CUPS; // tazas de esta muestra
     while (s.ev.tz.length < n) s.ev.tz.push(0);
@@ -274,8 +303,8 @@
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
     if (G.tipo === "cva") { // como en la hoja: al tocar un atributo con opciones, se despliegan debajo
       html += chipsConOpciones(G.lista, elegidos, G.k);
-    } else if (G.tipo === "familia") {
-      AROMAS[G.fam].niveles.forEach(function (n) {
+    } else if (G.tipo === "familia" || G.tipo === "fusion") {
+      (G.niveles || AROMAS[G.fam].niveles).forEach(function (n) {
         html += '<p class="desc-nivel">' + e2(n[0]) + '</p>' +
           chipsConOpciones(n[1], elegidos, G.k);
       });
@@ -305,7 +334,8 @@
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
       html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v || "—") + '</b></div>' + termometro(i, v) + '</div>';
-      if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
+      if (escala() === 15 && FUSION[i]) html += grupo(FUSION[i], e);
+      else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
       if (escala() === 15 && EXTRA15[i]) html += grupo(EXTRA15[i], e);
     });
     html += '<div class="ev-tazas"><h3>Tazas de la muestra (' + e.tz.length + ')</h3>' +
@@ -353,7 +383,8 @@
       var pos = lista.indexOf(b.dataset.d);
       if (pos >= 0) {
         lista.splice(pos, 1);
-        (HIJOS[b.dataset.d] || []).forEach(function (h) { var j = lista.indexOf(h); if (j >= 0) lista.splice(j, 1); }); // al quitar el atributo se quitan sus opciones
+        var mapa = escala() === 15 && HIJOS_K[b.dataset.k] ? HIJOS_K[b.dataset.k] : HIJOS;
+        (mapa[b.dataset.d] || []).forEach(function (h) { var j = lista.indexOf(h); if (j >= 0) lista.splice(j, 1); }); // al quitar el atributo se quitan sus opciones
       }
       else if (max === 1) { lista.length = 0; lista.push(b.dataset.d); }
       else if (lista.length < max) lista.push(b.dataset.d);

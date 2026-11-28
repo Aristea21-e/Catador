@@ -20,8 +20,8 @@ if (!empty($_GET['csv'])) {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // para que Excel lea bien las tildes
     fputcsv($out, array_merge(['Tarea', 'Formato', 'Mesa', 'Muestra', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
-        'Nivel de tueste', 'Fragancia (enzimáticos)', 'Aroma (caramelizados)', 'Sabor (destilación seca)', 'Post gusto (sabores básicos)', 'Acidez', 'Cuerpo',
-        'Fragancia (descriptores)', 'Aroma (descriptores)', 'Sabor (descriptores)', 'Tipo de acidez (descriptores)', 'Sensación en boca (descriptores)', 'Actualizado']));
+        'Nivel de tueste', 'Fragancia', 'Aroma', 'Sabor', 'Post gusto (sabores básicos)', 'Acidez', 'Cuerpo',
+        'Tipo de acidez (descriptores)', 'Sensación en boca (descriptores)', 'Actualizado']));
     foreach ($filas as $e) {
         $falta = count(array_filter($e['r'], function ($v) { return $v === null; }));
         fputcsv($out, array_merge(
@@ -29,9 +29,9 @@ if (!empty($_GET['csv'])) {
             array_map(function ($v) { return $v === null ? '' : $v; }, $e['r']),
             [count($e['tz']), $e['no_uniformes'], $e['defectuosas'], $e['puntaje'] === null ? '' : number_format($e['puntaje'], 2, '.', ''),
              $e['completa'] ? 'Completa' : "Faltan $falta",
-             implode(', ', $e['d']['tu'] ?? []), implode(', ', $e['d']['fr']), implode(', ', $e['d']['ar']), implode(', ', $e['d']['sa']), implode(', ', $e['d']['pg']),
+             implode(', ', $e['d']['tu'] ?? []), implode(', ', array_unique(array_merge($e['d']['fr'], $e['d']['fx'] ?? []))), implode(', ', array_unique(array_merge($e['d']['ar'], $e['d']['fc'] ?? []))), implode(', ', array_unique(array_merge($e['d']['sa'], $e['d']['sc'] ?? []))), implode(', ', $e['d']['pg']),
              implode(', ', $e['d']['ac']), implode(', ', $e['d']['bo']),
-             implode(', ', $e['d']['fx'] ?? []), implode(', ', $e['d']['fc'] ?? []), implode(', ', $e['d']['sc'] ?? []), implode(', ', $e['d']['ax'] ?? []), implode(', ', $e['d']['mc'] ?? []),
+             implode(', ', $e['d']['ax'] ?? []), implode(', ', $e['d']['mc'] ?? []),
              date('d/m/Y H:i', strtotime($e['actualizado']))]));
     }
     fclose($out);
