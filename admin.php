@@ -23,12 +23,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (mb_strlen($clave) < 8) $error = 'La contraseña debe tener al menos 8 caracteres.';
         elseif ($clave !== $repite) $error = 'Las contraseñas no coinciden.';
         elseif (!cva_guardar_clave($clave)) $error = 'No se pudo guardar la contraseña en el servidor.';
-        else { session_regenerate_id(true); $_SESSION['admin'] = true; header('Location: ./#configurar'); exit; }
+        else { session_regenerate_id(true); $_SESSION['admin'] = true; header('Location: ./?admin=1#configurar'); exit; }
     } else {
         if (password_verify($clave, $hash)) {
             session_regenerate_id(true);
             $_SESSION['admin'] = true;
-            header('Location: ./#configurar');
+            header('Location: ./?admin=1#configurar');
             exit;
         }
         sleep(1); // frena intentos repetidos
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if (!empty($_SESSION['admin'])) { header('Location: ./#configurar'); exit; }
+if (!empty($_SESSION['admin'])) { header('Location: ./?admin=1#configurar'); exit; }
 $primera = ($hash === null);
 ?><!DOCTYPE html>
 <html lang="es">

@@ -31,6 +31,11 @@
   }
   cambiarTop.addEventListener("click", function () { var b = botonCambiar(); if (b) b.click(); });
   if (!ADMIN) top.append(cambiarTop);
+  if (window.CVA_VISTA_CATADOR) { // hay sesión de admin, pero este enlace es el de catadores
+    var irAdmin = document.createElement("a");
+    irAdmin.className = "btn ui-cambiar"; irAdmin.href = "./?admin=1#configurar"; irAdmin.textContent = "Ir al admin";
+    top.append(irAdmin);
+  }
   var quien = document.createElement("div"); quien.className = "ui-quien"; top.append(quien);
   var avatar = document.createElement("div"); avatar.className = "ui-avatar"; avatar.setAttribute("aria-hidden", "true");
   avatar.textContent = ADMIN ? "AD" : "";

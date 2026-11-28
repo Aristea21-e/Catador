@@ -12,6 +12,8 @@
      ?tarea=ID&mesa=3). Sus tazas se guardan por tarea y mesa.
    ===================================================================== */
 (function cvaTareas(DATA, ADMIN) {
+  // El enlace normal siempre se ve como catador, aunque haya sesión de admin en el navegador.
+  if (ADMIN && !/[?&]admin(=|&|$)/.test(location.search)) { ADMIN = null; window.CVA_ADMIN = null; window.CVA_VISTA_CATADOR = true; }
   var TIPOS = ["CLASE", "EVALUACIÓN", "INFORME", "OTRO"];
   var K_ACTUAL = "cva-mesa-actual", K_GUARDADAS = "cva-mesas-guardadas", K_TAREA_ADMIN = "cva-admin-tarea";
 
@@ -87,8 +89,8 @@
   var vista = document.createElement("div");
   vista.className = "view"; vista.id = "view-mesas"; vista.hidden = true;
   vista.innerHTML =
-    '<div class="cfg"><header><div class="brand"><h1>Elige tu mesa</h1>' +
-    '<p>Elige la tarea y la mesa en la que vas a catar. Puedes cambiarla después desde el panel.</p></div></header>' +
+    '<div class="cfg"><header><div class="brand"><h1 id="pick-h1">Elige tu mesa</h1>' +
+    '<p id="pick-p"></p></div></header>' +
     '<div class="field" id="mesa-busca-caja" style="margin-bottom:14px"><label for="mesa-busca">Buscar mesa</label>' +
     '<input id="mesa-busca" type="search" inputmode="numeric" placeholder="Escribe el número de mesa"></div>' +
     '<div id="mesas-lista" class="stack"></div></div>';
@@ -99,22 +101,66 @@
     '<button type="button" class="primary" onclick="location.reload()">Recargar</button></div></div>';
   wrap.prepend(espera); wrap.prepend(vista);
 
+  var pasoTarea = null; // catador: null = lista de tareas activas; id = mesas de esa tarea
   document.getElementById("mesa-busca").addEventListener("input", function () { pintarLista(); });
   document.getElementById("mesas-lista").addEventListener("click", function (e) {
+    var bt = e.target.closest("[data-tarea],[data-volver],[data-continuar]");
+    if (bt) {
+      if (bt.dataset.continuar) {
+        var par = bt.dataset.continuar.split("|"), tc = buscarTarea(par[0]);
+        if (tc) { usarTarea(tc); var mc = buscar(par.slice(1).join("|")); if (mc) { entrar(mc, true); elegir = false; actualizarCambiar(); navigate("muestra-001"); return; } }
+      }
+      pasoTarea = bt.dataset.tarea || null;
+      document.getElementById("mesa-busca").value = "";
+      pintarLista(); window.scrollTo(0, 0); return;
+    }
     var b = e.target.closest("[data-mesa]"); if (!b) return;
     var t = ADMIN ? TAREA : buscarTarea(b.dataset.t); if (!t) return;
     if (!ADMIN) usarTarea(t);
     var m = buscar(b.dataset.mesa); if (!m) return;
     entrar(m, true); elegir = false; actualizarCambiar(); navigate(N_SAMPLES === 1 && !ADMIN ? "muestra-001" : "inicio");
   });
+  function avanceTarea(t) {
+    var ms = mesasDe(t), ok = 0, va = 0;
+    ms.forEach(function (m) { var p = progreso(m, t); if (p.tipo === "ok") ok++; else if (p.tipo === "va") va++; });
+    return { total: ms.length, ok: ok, va: va };
+  }
+  function pintarTareasActivas() {
+    document.getElementById("pick-h1").textContent = "Tareas activas";
+    document.getElementById("pick-p").textContent = "Elige la tarea en la que vas a catar.";
+    var caja = document.getElementById("mesa-busca-caja"); caja.hidden = true; caja.style.display = "none";
+    var html = "";
+    var ult = String(ls(K_ACTUAL) || ""), cont = null;
+    ACTIVAS.forEach(function (t) { mesasDe(t).forEach(function (m) { if (clave(m, t) === ult) cont = { t: t, m: m }; }); });
+    if (cont) {
+      var pc = progreso(cont.m, cont.t);
+      html += '<button type="button" class="card continuar" data-continuar="' + esc2(clave(cont.m, cont.t)) + '">' +
+        '<span class="cont-tit">Continuar donde te quedaste</span>' +
+        '<span class="cont-det">' + esc2(cont.t.tipo) + (cont.t.detalle ? " · " + esc2(cont.t.detalle) : "") + ' · Mesa ' + esc2(cont.m.mesa) + ' · ' + esc2(pc.txt) + '</span></button>';
+    }
+    html += '<div class="samples">' + ACTIVAS.map(function (t) {
+      var a = avanceTarea(t);
+      return '<button type="button" class="sample tarea-card" data-tarea="' + esc2(t.id) + '">' +
+        '<div class="top"><span class="pill tarea-tipo">' + esc2(t.tipo) + '</span></div>' +
+        '<div class="val" style="font-size:20px;line-height:1.2">' + (esc2(t.detalle) || esc2(t.tipo)) + '</div>' +
+        '<div class="desc">Registrada el ' + esc2(fecha(t.creada)) + '</div>' +
+        '<div class="meta">' + a.total + ' mesa' + (a.total === 1 ? "" : "s") + (a.ok ? ' · ' + a.ok + ' evaluada' + (a.ok === 1 ? "" : "s") : "") + (a.va ? ' · ' + a.va + ' en proceso' : "") + '</div></button>';
+    }).join("") + '</div>';
+    document.getElementById("mesas-lista").innerHTML = html;
+  }
   function pintarLista() {
+    if (!ADMIN && !pasoTarea) { pintarTareasActivas(); return; }
     var g = ls(K_GUARDADAS) || {};
     var q = ((document.getElementById("mesa-busca") || {}).value || "").trim().toLowerCase();
     var caja = document.getElementById("mesa-busca-caja");
-    var total = ADMIN ? MESAS.length : totalMesas();
+    var tSel = ADMIN ? TAREA : buscarTarea(pasoTarea);
+    if (!tSel) { pasoTarea = null; pintarTareasActivas(); return; }
+    var total = mesasDe(tSel).length;
     caja.hidden = total <= 8; caja.style.display = total <= 8 ? "none" : "";
-    var grupos = ADMIN ? (TAREA ? [TAREA] : []) : ACTIVAS;
-    document.getElementById("mesas-lista").innerHTML = grupos.map(function (t) {
+    document.getElementById("pick-h1").textContent = "Elige tu mesa";
+    document.getElementById("pick-p").textContent = "Toca la mesa en la que vas a catar. Puedes cambiarla después.";
+    var grupos = [tSel];
+    document.getElementById("mesas-lista").innerHTML = (ADMIN ? "" : '<button type="button" class="volver-tareas" data-volver="1">← Tareas activas</button>') + grupos.map(function (t) {
       var mesas = mesasDe(t).filter(function (m) { return !q || m.mesa.toLowerCase().indexOf(q) === 0 || (m.muestras[0] || "").toLowerCase().indexOf(q) >= 0; });
       if (!mesas.length) return "";
       return '<section><div class="mesa-chip" style="margin:0 0 10px"><b>' + esc2(t.tipo) + '</b>' +
@@ -151,7 +197,7 @@
   document.querySelector("#view-detail .detail-bar").after(fila);
   fila.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.otras) { elegir = true; route(); return; }
+    if (b.dataset.otras) { elegir = true; pasoTarea = null; route(); return; }
     var m = buscar(b.dataset.mesa); if (!m || clave(m) === config.clave) return;
     entrar(m, true); navigate(N_SAMPLES === 1 ? "muestra-001" : "inicio");
     var act = fila.querySelector(".sel"); if (act) act.scrollIntoView({ inline: "center", block: "nearest" });
@@ -210,7 +256,7 @@
   /* Botón "Cambiar mesa" en el panel */
   var cambiar = document.createElement("button");
   cambiar.type = "button"; cambiar.textContent = "Cambiar mesa";
-  cambiar.addEventListener("click", function () { elegir = true; route(); });
+  cambiar.addEventListener("click", function () { elegir = true; pasoTarea = TAREA ? TAREA.id : null; route(); });
   var openCfg = document.getElementById("open-cfg");
   openCfg.after(cambiar);
   function actualizarCambiar() { var no = (ADMIN ? MESAS.length : totalMesas()) < 2; cambiar.hidden = no; cambiar.style.display = no ? "none" : ""; }
@@ -248,12 +294,13 @@
   } else {
     openCfg.hidden = true; openCfg.style.display = "none";
     if (!sinTarea()) {
-      var m0 = mesaInicial();
+      var h1 = "", q1 = null; try { h1 = location.hash; q1 = new URLSearchParams(location.search).get("mesa"); } catch (e) {}
+      var m0 = (q1 || /^#muestra-/.test(h1)) ? mesaInicial() : null;
       if (m0) {
         entrar(m0, true);
         var h0 = ""; try { h0 = location.hash; } catch (e) {}
         if (N_SAMPLES === 1 && !/^#muestra-/.test(h0)) { try { history.replaceState(null, "", "#muestra-001"); } catch (e) {} }
-      } else elegir = true;
+      } else { elegir = true; pasoTarea = null; }
     }
   }
 
