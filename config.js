@@ -1,22 +1,16 @@
-/* =====================================================================
-   Configuración fija de la mesa · Panel CVA
-   ---------------------------------------------------------------------
-   - Los catadores entran al link normal y ven esta mesa ya cargada.
-     No pueden cambiarla.
-   - El admin entra con ?admin al final del link
-     (ej. https://catador.leanpartnersperu.com/?admin), configura la mesa
-     y pulsa "Descargar config.js". Luego sube ese archivo a GitHub
-     reemplazando este.
-   - Si cambias la mesa o los nombres, cada catador empieza esa mesa
-     nueva desde cero (sus tazas de la mesa anterior se descartan).
-   ===================================================================== */
+/* Configuración fija de la mesa · Panel CVA
+   Generado 28/11/2026, 2:10:43 p.m.. Súbelo a GitHub reemplazando config.js.
+   Admin: abre el link con ?admin para volver a configurar. */
 
 var CVA_CONFIG = {
   "mesa": "1",
   "muestras": [
     "Muestra A",
     "Muestra B",
-    "Muestra C"
+    "Muestra C",
+    "",
+    "",
+    ""
   ]
 };
 
