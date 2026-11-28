@@ -19,12 +19,12 @@ if (!empty($_GET['csv'])) {
     header('Content-Disposition: attachment; filename="' . trim($nombreArchivo, '-') . '"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // para que Excel lea bien las tildes
-    fputcsv($out, array_merge(['Tarea', 'Mesa', 'Muestra', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
+    fputcsv($out, array_merge(['Tarea', 'Escala', 'Mesa', 'Muestra', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
         'Fragancia (enzimáticos)', 'Aroma (caramelizados)', 'Sabor (destilación seca)', 'Post gusto (sabores básicos)', 'Acidez', 'Cuerpo', 'Actualizado']));
     foreach ($filas as $e) {
         $falta = count(array_filter($e['r'], function ($v) { return $v === null; }));
         fputcsv($out, array_merge(
-            [trim($e['tipo'] . ' ' . $e['detalle']), $e['mesa'], $e['muestra'], $e['cafe'], $e['nombre']],
+            [trim($e['tipo'] . ' ' . $e['detalle']), '1–' . ($e['escala'] ?? 9), $e['mesa'], $e['muestra'], $e['cafe'], $e['nombre']],
             array_map(function ($v) { return $v === null ? '' : $v; }, $e['r']),
             [count($e['tz']), $e['no_uniformes'], $e['defectuosas'], $e['puntaje'] === null ? '' : number_format($e['puntaje'], 2, '.', ''),
              $e['completa'] ? 'Completa' : "Faltan $falta",

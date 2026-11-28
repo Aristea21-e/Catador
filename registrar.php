@@ -35,7 +35,7 @@ if (!is_array($ev) || !is_array($ev['r'] ?? null) || count($ev['r']) !== 8) fall
 $r = [];
 foreach ($ev['r'] as $v) {
     if ($v === null) { $r[] = null; continue; }
-    $v = (int) $v; if ($v < 1 || $v > 9) falla('Calificación fuera de rango'); $r[] = $v;
+    $v = (int) $v; if ($v < 1 || $v > cva_escala($tarea)) falla('Calificación fuera de rango'); $r[] = $v;
 }
 $tz = array_slice(array_map('intval', is_array($ev['tz'] ?? null) ? $ev['tz'] : []), 0, $nTazas);
 while (count($tz) < $nTazas) $tz[] = 0;
@@ -56,7 +56,7 @@ $registro = [
     'catador' => $catador, 'nombre' => $nombre, 'actualizado' => date('c'),
     'r' => $r, 'tz' => $tz, 'd' => $desc, 'completa' => $completa,
     'no_uniformes' => $u, 'defectuosas' => $def,
-    'puntaje' => $completa ? cva_puntaje($r, $u, $def) : null,
+    'puntaje' => $completa ? cva_puntaje($r, $u, $def, cva_escala($tarea)) : null, 'escala' => cva_escala($tarea),
 ];
 cva_con_evaluaciones(function (&$todas) use ($registro) {
     $todas[$registro['tarea'] . '|' . $registro['mesa'] . '|' . $registro['im'] . '|' . $registro['catador']] = $registro;

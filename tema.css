@@ -410,3 +410,8 @@ a.ui-cambiar { text-decoration: none; }
 .m-fila input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 @media (max-width: 480px) { .m-fila { grid-template-columns: 38px 1fr; } .m-tzl { grid-column: 2; } }
 .mesa-tab.ok { padding-right: 28px; }
+
+/* Escala 1–15: los números van en dos filas en el celular */
+.termo-nums.n15 { grid-template-columns: repeat(15, 1fr); gap: 3px; }
+@media (max-width: 640px) { .termo-nums.n15 { grid-template-columns: repeat(8, 1fr); gap: 4px; } }
+.tag.escala { background: var(--accent-soft); color: var(--accent-ink); }

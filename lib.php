@@ -126,8 +126,14 @@ function cva_leer_evaluaciones() {
     return is_array($d) ? $d : [];
 }
 
+// Formatos de evaluación que el admin elige al crear la tarea.
+const CVA_FORMATOS = ['9' => 'SCA Coffee Value Assessment Affective Score Calculator (1–9)', '15' => 'SCA Coffee Value Assessment (1–15)'];
+function cva_escala($tarea) { return (($tarea['formato'] ?? '9') === '15') ? 15 : 9; }
+
 // Mismo cálculo que la página: 0.65625 × suma + 52.75 − 2 × no uniformes − 4 × defectuosas, redondeo a 0.25.
-function cva_puntaje(array $r, int $u, int $def) {
+// En la escala 1–15 cada nota se lleva primero a su equivalente 1–9 (1→1, 8→5, 15→9): mismo peso por criterio.
+function cva_puntaje(array $r, int $u, int $def, int $escala = 9) {
+    if ($escala !== 9) $r = array_map(function ($v) use ($escala) { return 1 + ($v - 1) * 8 / ($escala - 1); }, $r);
     $exacto = 0.65625 * array_sum($r) + 52.75 - 2 * $u - 4 * $def;
     return round($exacto * 4) / 4;
 }

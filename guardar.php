@@ -29,7 +29,9 @@ switch ($accion) {
         if (!in_array($tipo, CVA_TIPOS, true)) falla('Tipo de tarea inválido');
         if ($tipo === 'OTRO' && $detalle === '') falla('Para el tipo OTRO escribe de qué se trata la tarea');
         if (count($d['tareas']) >= CVA_MAX_TAREAS) falla('Hay demasiadas tareas; elimina algunas antiguas');
-        $nueva = ['id' => bin2hex(random_bytes(5)), 'tipo' => $tipo, 'detalle' => $detalle,
+        $formato = (string) ($in['formato'] ?? '9');
+        if (!isset(CVA_FORMATOS[$formato])) falla('Formato de evaluación inválido');
+        $nueva = ['id' => bin2hex(random_bytes(5)), 'tipo' => $tipo, 'detalle' => $detalle, 'formato' => $formato,
                   'creada' => date('c'), 'activa' => false, 'mesas' => []];
         array_unshift($d['tareas'], $nueva);
         $id = $nueva['id'];

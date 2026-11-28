@@ -66,10 +66,11 @@
     ["fr", "ar", "sa", "pg", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
     return s.ev;
   }
-  function completa(e) { return e.r.every(function (v) { return v >= 1 && v <= 9; }); }
+  function completa(e) { var max = escala(); return e.r.every(function (v) { return v >= 1 && v <= max; }); }
   function sincronizar(s) {
     var e = ev(s);
-    s.cups = completa(e) ? e.tz.map(function (t) { return { r: e.r.slice(), nu: t === 1, def: t === 2 }; }) : [];
+    var max = escala(), r9 = e.r.map(function (v) { return a9(v, max); }); // el cálculo usa la escala 1–9
+    s.cups = completa(e) ? e.tz.map(function (t) { return { r: r9.slice(), nu: t === 1, def: t === 2 }; }) : [];
     s.example = false;
   }
 
@@ -141,13 +142,16 @@
   });
   var vacio = document.getElementById("d-empty"); vacio.classList.add("ev-oculto");
 
+  function escala() { return window.cvaEscala ? window.cvaEscala() : 9; }
+  function a9(v, max) { return max === 9 ? v : 1 + (v - 1) * 8 / (max - 1); } // nota equivalente en 1–9
   function termometro(i, v) {
-    var pct = v ? v / 9 * 100 : 0;
-    return '<div class="termo" role="slider" tabindex="0" data-i="' + i + '" aria-label="' + e2(CRITERIA[i].es) + '" aria-valuemin="1" aria-valuemax="9" aria-valuenow="' + (v || "") + '"' + (v ? "" : ' aria-valuetext="Sin calificar"') + '>' +
+    var max = escala(), pct = v ? v / max * 100 : 0;
+    var nums = []; for (var n = 1; n <= max; n++) nums.push(n);
+    return '<div class="termo" role="slider" tabindex="0" data-i="' + i + '" aria-label="' + e2(CRITERIA[i].es) + '" aria-valuemin="1" aria-valuemax="' + max + '" aria-valuenow="' + (v || "") + '"' + (v ? "" : ' aria-valuetext="Sin calificar"') + '>' +
       '<span class="termo-bulbo' + (v ? " on" : "") + '"></span>' +
       '<span class="termo-tubo"><span class="termo-tapa" style="left:' + pct + '%"></span>' +
       (v ? '<span class="termo-marca" style="left:' + pct + '%"></span>' : "") + '</span></div>' +
-      '<div class="termo-nums">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) {
+      '<div class="termo-nums n' + max + '">' + nums.map(function (n) {
         return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (n === v ? ' class="sel" aria-pressed="true"' : "") + '>' + n + '</button>';
       }).join("") + '</div>' +
       '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>';
@@ -184,7 +188,9 @@
         '<button type="button" class="primary" id="ev-nom-ok">Guardar</button></div></div>'
       : '<div class="ev-quien"><span>Catador: <b>' + e2(yo.nombre) + '</b></span><button type="button" class="ev-link" id="ev-nom-cambiar">Cambiar</button></div>';
     var html = quien + '<h2>Evaluación de la muestra</h2>' +
-      '<p class="sub">Califica una sola vez el café de esta muestra. 1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.</p>' +
+      '<p class="sub">Califica una sola vez el café de esta muestra. ' + (escala() === 15
+        ? 'Escala SCA Coffee Value Assessment: 1 bajo · 8 medio · 15 alto.'
+        : '1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.') + '</p>' +
       '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(estado.txt) + '</p>' +
       '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>';
     CRITERIA.forEach(function (cr, i) {
@@ -220,7 +226,7 @@
 
   /* ---------- Interacción ---------- */
   function fijar(i, v) {
-    var e = ev(S()); v = Math.min(9, Math.max(1, v));
+    var e = ev(S()); v = Math.min(escala(), Math.max(1, v));
     if (e.r[i] === v) return;
     e.r[i] = v; guardar();
   }
@@ -246,7 +252,7 @@
   function valorDesde(el, x) {
     var r = el.querySelector(".termo-tubo").getBoundingClientRect();
     var f = (x - r.left) / r.width;
-    return Math.min(9, Math.max(1, Math.ceil(f * 9)));
+    var max = escala(); return Math.min(max, Math.max(1, Math.ceil(f * max)));
   }
   tarjeta.addEventListener("pointerdown", function (evn) {
     var t = evn.target.closest(".termo"); if (!t) return;
@@ -260,7 +266,7 @@
   window.addEventListener("pointerup", function () { arrastrando = null; });
   tarjeta.addEventListener("keydown", function (evn) {
     var t = evn.target.closest(".termo"); if (!t) return;
-    var i = +t.dataset.i, v = ev(S()).r[i] || 5;
+    var i = +t.dataset.i, v = ev(S()).r[i] || Math.ceil(escala() / 2);
     if (evn.key === "ArrowRight" || evn.key === "ArrowUp") { evn.preventDefault(); fijar(i, v + 1); }
     else if (evn.key === "ArrowLeft" || evn.key === "ArrowDown") { evn.preventDefault(); fijar(i, v - 1); }
     else return;

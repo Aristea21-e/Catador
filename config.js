@@ -86,6 +86,9 @@
 
   /* Mesa abierta, tazas de cada muestra y primera muestra sin terminar */
   function mesaActual() { return TAREA && config.clave ? buscar(config.mesa) : null; }
+  var FORMATOS = { "9": "SCA Coffee Value Assessment Affective Score Calculator (1–9)", "15": "SCA Coffee Value Assessment (1–15)" };
+  function escalaDe(t) { return t && t.formato === "15" ? 15 : 9; }
+  window.cvaEscala = function () { return escalaDe(TAREA); };
   window.cvaTazas = function (i) { var m = mesaActual(); return m && m.tazas[i] ? m.tazas[i] : 5; };
   function irAMesa() {
     var i = 0; while (i < N_SAMPLES - 1 && samples[i].cups && samples[i].cups.length) i++;
@@ -156,7 +159,7 @@
     html += '<div class="samples">' + ACTIVAS.map(function (t) {
       var a = avanceTarea(t);
       return '<button type="button" class="sample tarea-card" data-tarea="' + esc2(t.id) + '">' +
-        '<div class="top"><span class="pill tarea-tipo">' + esc2(t.tipo) + '</span></div>' +
+        '<div class="top"><span class="pill tarea-tipo">' + esc2(t.tipo) + '</span><span class="tag escala">Escala 1–' + escalaDe(t) + '</span></div>' +
         '<div class="val" style="font-size:20px;line-height:1.2">' + (esc2(t.detalle) || esc2(t.tipo)) + '</div>' +
         '<div class="desc">Registrada el ' + esc2(fecha(t.creada)) + '</div>' +
         '<div class="meta">' + a.total + ' mesa' + (a.total === 1 ? "" : "s") + (a.ok ? ' · ' + a.ok + ' evaluada' + (a.ok === 1 ? "" : "s") : "") + (a.va ? ' · ' + a.va + ' en proceso' : "") + '</div></button>';
@@ -261,6 +264,7 @@
   function pintarCinta() {
     cinta.innerHTML = TAREA
       ? '<span class="pill">' + esc2(TAREA.tipo) + '</span><b style="color:var(--ink)">' + esc2(TAREA.detalle || "") + '</b>' +
+        '<span class="tag escala" title="' + esc2(FORMATOS[escalaDe(TAREA) === 15 ? "15" : "9"]) + '">Escala 1–' + escalaDe(TAREA) + '</span>' +
         '<span>Registrada el ' + esc2(fecha(TAREA.creada)) + '</span>' +
         (ADMIN && !TAREA.activa ? '<span class="tag">NO ACTIVA · los catadores no la ven</span>' : "")
       : "";
@@ -363,6 +367,9 @@
       '<div class="cfg-fields" style="align-items:end">' +
       '  <div class="field"><label for="t-tipo">Tipo de tarea</label><select id="t-tipo" style="font:15px var(--body);padding:9px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">' +
       TIPOS.map(function (t) { return '<option>' + t + '</option>'; }).join("") + '</select></div>' +
+      '  <div class="field"><label for="t-formato">Formato de evaluación</label><select id="t-formato" style="font:15px var(--body);padding:9px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">' +
+      '<option value="9">' + FORMATOS["9"] + '</option><option value="15">' + FORMATOS["15"] + '</option></select>' +
+      '<small>Se elige al crear la tarea y no cambia después.</small></div>' +
       '  <div class="field"><label for="t-detalle">Descripción</label><input id="t-detalle" type="text" maxlength="120" placeholder="Ej. Catación de lotes de Jaén"><small id="t-ayuda">Opcional. Obligatoria si eliges OTRO.</small></div>' +
       '</div><div class="presets"><button type="button" class="primary" id="t-crear">Crear tarea</button></div>' +
       '<div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Tarea</th><th style="text-align:left">Registrada</th><th style="text-align:left">Mesas</th><th style="text-align:left">Estado</th><th style="text-align:left">Acciones</th></tr></thead><tbody id="t-lista"></tbody></table></div>';
@@ -474,7 +481,7 @@
       document.getElementById("t-lista").innerHTML = TAREAS.length ? TAREAS.map(function (t) {
         var sel = TAREA && t.id === TAREA.id;
         var n = (t.mesas || []).length;
-        return '<tr' + (sel ? ' class="avg"' : "") + '><td><b>' + esc2(t.tipo) + '</b>' + (t.detalle ? '<br><span style="color:var(--muted);white-space:normal">' + esc2(t.detalle) + '</span>' : "") + '</td>' +
+        return '<tr' + (sel ? ' class="avg"' : "") + '><td><b>' + esc2(t.tipo) + '</b> <span class="tag escala">1–' + escalaDe(t) + '</span>' + (t.detalle ? '<br><span style="color:var(--muted);white-space:normal">' + esc2(t.detalle) + '</span>' : "") + '</td>' +
           '<td style="text-align:left">' + esc2(fecha(t.creada)) + '</td>' +
           '<td style="text-align:left">' + n + '</td>' +
           '<td style="text-align:left">' + (t.activa ? '<span class="pill">Activa</span>' : '<span style="color:var(--muted)">Inactiva</span>') + '</td>' +
@@ -526,7 +533,7 @@
     document.getElementById("t-crear").addEventListener("click", function () {
       var tipo = document.getElementById("t-tipo").value, det = document.getElementById("t-detalle").value.trim();
       if (tipo === "OTRO" && !det) { aviso("Para el tipo OTRO escribe la descripción de la tarea.", false); document.getElementById("t-detalle").focus(); return; }
-      enviar({ accion: "crear", tipo: tipo, detalle: det }, function (res) {
+      enviar({ accion: "crear", tipo: tipo, detalle: det, formato: document.getElementById("t-formato").value }, function (res) {
         TAREAS = res.tareas || [];
         document.getElementById("t-detalle").value = "";
         seleccionarTarea(buscarTarea(res.id));
@@ -675,7 +682,7 @@
         var k = clave(m), prev = k === config.clave ? { sig: config.sig, samples: samples } : g[k];
         var s0 = prev && prev.sig === firma(m) && prev.samples ? prev.samples[im] : null;
         var res = s0 && s0.cups && s0.cups.length ? result(s0) : null;
-        if (res) { it.r = res.r; it.u = res.u; it.d = res.d; it.score = res.score; it.n = 1; it.desc = s0.ev ? s0.ev.d : null; }
+        if (res) { it.r = s0.ev && s0.ev.r.every(function (v) { return v >= 1; }) ? s0.ev.r.slice() : res.r; it.u = res.u; it.d = res.d; it.score = res.score; it.n = 1; it.desc = s0.ev ? s0.ev.d : null; }
         it.faltan = s0 && s0.ev && !res ? s0.ev.r.filter(function (v) { return !(v >= 1); }).length : null;
       }
       return it;
@@ -724,7 +731,7 @@
       return '<button type="button" class="sample" data-resumen="' + esc2(x.mesa) + '" data-im="' + x.im + '">' +
         '<div class="top"><span class="code">Mesa ' + esc2(x.mesa) + ' · ' + x.cod + '<em>' + (ADMIN ? x.n + " catador" + (x.n === 1 ? "" : "es") : x.tazas + " tazas") + '</em></span><span class="pill ' + (b.low ? "low" : "") + '">' + (b.t.split(" · ")[1] || b.t) + '</span></div>' +
         '<div class="desc">' + (esc2(x.cafe) || "Café sin nombre") + '</div><div class="val">' + f2(x.score) + '</div>' +
-        '<div><div class="spark" aria-hidden="true">' + x.r.map(function (v) { return '<i class="' + (v === mn && mn < Math.max.apply(null, x.r) ? "lo" : "") + '" style="height:' + (v / 9 * 100) + '%"></i>'; }).join("") + '</div>' +
+        '<div><div class="spark" aria-hidden="true">' + x.r.map(function (v) { return '<i class="' + (v === mn && mn < Math.max.apply(null, x.r) ? "lo" : "") + '" style="height:' + (v / escalaDe(TAREA) * 100) + '%"></i>'; }).join("") + '</div>' +
         '<div class="spark-lbl" aria-hidden="true">' + CRITERIA.map(function (c) { return '<span>' + c.ab + '</span>'; }).join("") + '</div></div>' +
         '<div class="meta">' + (x.u || x.d ? (x.u ? '<span class="tag">NU ' + fmtR(+x.u.toFixed(2)) + '</span>' : "") + (x.d ? '<span class="tag">DEF ' + fmtR(+x.d.toFixed(2)) + '</span>' : "") : "Sin deducciones") + '</div></button>';
     }).join("");
@@ -748,6 +755,7 @@
     document.querySelector("#t-rank + .sub").textContent = ADMIN
       ? "Promedio de los catadores por criterio en cada muestra. Solo cuentan las evaluaciones completas."
       : "Tu nota por criterio en cada muestra. Toca una fila para abrirla.";
+    document.querySelector("#t-rank + .sub").textContent += " Notas en escala 1–" + escalaDe(TAREA) + ".";
     var rs = document.getElementById("reset-all"); rs.hidden = true; rs.style.display = "none";
     var cp = document.getElementById("copy-all"); cp.textContent = ADMIN ? "Descargar para Excel" : "Copiar todo para Excel";
   }
