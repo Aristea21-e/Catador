@@ -263,6 +263,16 @@
   function cuarto(v) { var p = paso(); return Math.round(v / p) * p; }
   function fmtNota(v) { return v % 1 ? v.toFixed(2) : String(v); }
   window.cvaFmtNota = fmtNota;
+  // 1–15: en la misma línea van los enteros y, entre cada par, .25 · .50 · .75
+  function numeros15(i, v) {
+    var h = '<div class="termo-linea">';
+    for (var x = 1; x <= 15; x += 0.25) {
+      var ent = x % 1 === 0, sel = x === v, izq = ((x - 0.5) / 15 * 100).toFixed(3);
+      h += '<button type="button" class="' + (ent ? "ent" : "q") + (sel ? " sel" : "") + '" style="left:' + izq + '%" data-i="' + i + '" data-v="' + x + '"' +
+        ' aria-label="' + fmtNota(x) + '"' + (sel ? ' aria-pressed="true"' : "") + '>' + (ent ? x : '<span>' + fmtNota(x).slice(-3) + '</span>') + '</button>';
+    }
+    return h + '</div>';
+  }
   function termometro(i, v) {
     var max = escala(), pct = v ? (v - 0.5) / max * 100 : 0, c15 = max === 15; // la marca cae sobre el número elegido
     var base = v ? Math.floor(v) : 0;
@@ -271,14 +281,10 @@
       '<span class="termo-bulbo' + (v ? " on" : "") + '"' + (c15 && v ? ' style="background:' + color(v) + '"' : "") + '></span>' +
       '<span class="termo-tubo"><span class="termo-tapa" style="left:' + pct + '%"></span>' +
       (v ? '<span class="termo-marca" style="left:' + pct + '%' + (c15 ? ";border-color:" + color(v, 42) : "") + '"></span>' : "") + '</span></div>' +
-      '<div class="termo-nums n' + max + '">' + nums.map(function (n) {
-        var sel = n === base; // el color va solo en la barra
-        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel' + (v % 1 ? " frac" : "") + '" aria-pressed="true"' : "") + '>' + n + '</button>';
-      }).join("") + '</div>' +
-      (v && c15 ? '<div class="termo-fino"><span>Ajuste fino</span>' + [0, 0.25, 0.5, 0.75].filter(function (q) { return base + q <= max; }).map(function (q) {
-        var x = base + q;
-        return '<button type="button" data-i="' + i + '" data-v="' + x + '"' + (x === v ? ' class="sel" aria-pressed="true"' : "") + '>' + fmtNota(x) + '</button>';
-      }).join("") + '</div>' : "") +
+      (c15 ? numeros15(i, v) : '<div class="termo-nums n' + max + '">' + nums.map(function (n) {
+        var sel = n === v; // el color va solo en la barra
+        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel" aria-pressed="true"' : "") + '>' + n + '</button>';
+      }).join("") + '</div>') +
       '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>';
   }
   window.cvaColor15 = color;
@@ -359,7 +365,9 @@
       (escala() === 15 ? tueste(e) : "");
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
-      html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v ? fmtNota(v) : "—") + '</b></div>' + termometro(i, v) + '</div>';
+      html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span>' + (escala() === 15 && v ? '<span class="ev-paso"><button type="button" data-paso="-1" data-i="' + i + '" aria-label="Bajar 0.25">−</button>' : '') +
+        '<b class="' + (v ? "" : "vacio") + '">' + (v ? fmtNota(v) : "—") + '</b>' +
+        (escala() === 15 && v ? '<button type="button" data-paso="1" data-i="' + i + '" aria-label="Subir 0.25">+</button></span>' : '') + '</div>' + termometro(i, v) + '</div>';
       if (escala() === 15 && FUSION[i]) html += grupo(FUSION[i], e);
       else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
     });
@@ -403,6 +411,7 @@
     if (b.id === "ev-nom-cambiar") { editarNombre = true; pintar(); var i = document.getElementById("ev-nom"); if (i) i.focus(); return; }
     var e = ev(S());
     if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
+    if (b.dataset.paso) { var ip = +b.dataset.i; fijar(ip, (e.r[ip] || 1) + paso() * +b.dataset.paso); return; }
     if (b.dataset.tueste) { e.d.tu = e.d.tu[0] === b.dataset.tueste ? [] : [b.dataset.tueste]; guardar(); return; }
     if (b.dataset.taza !== undefined) { var k = +b.dataset.taza, est = +b.dataset.est; if (e.tz[k] !== est) { e.tz[k] = est; guardar(); } return; }
     if (b.dataset.d) {
