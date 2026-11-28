@@ -108,7 +108,7 @@
     var nav = document.querySelector("#view-detail .navbtns");
     if (nav) { nav.hidden = una; nav.style.display = una ? "none" : ""; }
     var back = document.getElementById("back");
-    if (back) { if (!back.dataset.orig) back.dataset.orig = back.textContent; back.textContent = una ? "← Resumen de la mesa" : back.dataset.orig; }
+    if (back) { if (!back.dataset.orig) back.dataset.orig = back.textContent; back.textContent = una ? "← Resumen de la tarea" : back.dataset.orig; }
     var desc = document.getElementById("d-desc");
     if (desc && !ADMIN) { desc.readOnly = true; desc.setAttribute("aria-readonly", "true"); desc.style.background = "var(--bg)"; }
     var bc = botonCambiar();

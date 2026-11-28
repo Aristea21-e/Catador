@@ -540,5 +540,132 @@
     clearTimeout(d._t); d._t = setTimeout(function () { d.remove(); }, 6000);
   }
 
+  /* ---------- Panel: resumen de TODAS las muestras (mesas) de la tarea ---------- */
+  var cacheAdmin = { id: null, t: 0, filas: [] };
+  function datosResumen() {
+    var g = ls(K_GUARDADAS) || {};
+    return MESAS.map(function (m) {
+      var it = { mesa: m.mesa, cafe: m.muestras[0] || "", tazas: m.tazas, r: null, u: 0, d: 0, score: null, n: 0, desc: null };
+      if (ADMIN) { // promedio de las evaluaciones completas de todos los catadores
+        var fs = cacheAdmin.filas.filter(function (f) { return f.mesa === m.mesa && f.completa; });
+        it.n = fs.length;
+        if (fs.length) {
+          it.r = CRITERIA.map(function (_, i) { return fs.reduce(function (a, f) { return a + f.r[i]; }, 0) / fs.length; });
+          it.u = fs.reduce(function (a, f) { return a + f.no_uniformes; }, 0) / fs.length;
+          it.d = fs.reduce(function (a, f) { return a + f.defectuosas; }, 0) / fs.length;
+          it.score = fs.reduce(function (a, f) { return a + Number(f.puntaje); }, 0) / fs.length;
+        }
+        it.pend = cacheAdmin.filas.filter(function (f) { return f.mesa === m.mesa && !f.completa; }).length;
+      } else { // lo que calificó este catador
+        var k = clave(m), prev = k === config.clave ? { sig: config.sig, samples: samples } : g[k];
+        var s0 = prev && prev.sig === firma(m) && prev.samples ? prev.samples[0] : null;
+        var res = s0 && s0.cups && s0.cups.length ? result(s0) : null;
+        if (res) { it.r = res.r; it.u = res.u; it.d = res.d; it.score = res.score; it.n = 1; it.desc = s0.ev ? s0.ev.d : null; }
+        it.faltan = s0 && s0.ev && !res ? s0.ev.r.filter(function (v) { return !(v >= 1); }).length : null;
+      }
+      return it;
+    });
+  }
+  function cargarAdmin(forzar) {
+    if (!ADMIN || !TAREA) return;
+    if (!forzar && cacheAdmin.id === TAREA.id && Date.now() - cacheAdmin.t < 20000) return;
+    var id = TAREA.id;
+    fetch("resultados.php?tarea=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        cacheAdmin = { id: id, t: Date.now(), filas: res.resultados || [] };
+        var h = document.getElementById("view-home"); if (h && !h.hidden && TAREA && TAREA.id === id) renderResumen();
+      }).catch(function () {});
+  }
+  function renderResumen() {
+    if (!TAREA) { renderHomeOriginal(); return; }
+    cargarAdmin(false);
+    var L = datosResumen(), hechas = L.filter(function (x) { return x.score !== null; });
+    var f2 = function (n) { return fmt(n, 2); };
+    document.getElementById("mesa-label").textContent = MESAS.length + " mesa" + (MESAS.length === 1 ? "" : "s");
+    document.getElementById("mesa-count").textContent = hechas.length + " de " + MESAS.length + " evaluada" + (MESAS.length === 1 ? "" : "s") +
+      (ADMIN ? " · promedio de todos los catadores" : " · tus evaluaciones");
+    document.getElementById("home-sub").textContent = ADMIN
+      ? "Resumen de todas las muestras de la tarea con lo que registraron los catadores."
+      : "Resumen de todas las muestras de la tarea que calificaste.";
+    var best = hechas.slice().sort(function (a, b) { return b.score - a.score; })[0];
+    var worst = hechas.slice().sort(function (a, b) { return a.score - b.score; })[0];
+    var prom = hechas.length ? hechas.reduce(function (a, x) { return a + x.score; }, 0) / hechas.length : null;
+    var evals = ADMIN ? cacheAdmin.filas.filter(function (f) { return f.completa; }).length : hechas.length;
+    var nombre = function (x) { return "Mesa " + esc2(x.mesa) + (x.cafe ? " · " + esc2(x.cafe) : ""); };
+    document.getElementById("summary").innerHTML =
+      '<div class="stat"><small>Muestras evaluadas</small><b>' + hechas.length + '/' + MESAS.length + '</b><span>' + (ADMIN ? evals + " evaluación(es) completas" : "mesas de la tarea") + '</span></div>' +
+      '<div class="stat"><small>Puntaje promedio</small><b>' + (prom === null ? "—" : f2(prom)) + '</b><span>de las muestras evaluadas</span></div>' +
+      '<div class="stat"><small>Mejor muestra</small><b>' + (best ? f2(best.score) : "—") + '</b><span>' + (best ? nombre(best) : "Sin datos") + '</span></div>' +
+      '<div class="stat"><small>Puntaje más bajo</small><b>' + (worst ? f2(worst.score) : "—") + '</b><span>' + (worst ? nombre(worst) : "Sin datos") + '</span></div>' +
+      '<div class="stat"><small>85 o más</small><b>' + hechas.filter(function (x) { return x.score >= 85; }).length + '</b><span>muestras</span></div>';
+    document.getElementById("samples").innerHTML = L.map(function (x) {
+      var estado = x.score !== null ? "" : ADMIN ? (x.pend ? x.pend + " en proceso" : "Sin evaluaciones") : (x.faltan ? "Faltan " + x.faltan + " criterios" : "Sin empezar");
+      if (x.score === null) return '<button type="button" class="sample pending" data-resumen="' + esc2(x.mesa) + '">' +
+        '<div class="top"><span class="code">Mesa ' + esc2(x.mesa) + '<em>' + x.tazas + ' tazas</em></span></div>' +
+        '<div class="desc">' + (esc2(x.cafe) || "Café sin nombre") + '</div><div class="val">' + estado + '</div>' +
+        '<div class="meta">' + (ADMIN ? "Aún sin evaluaciones completas" : "Toca para calificar") + '</div></button>';
+      var b = band(x.score), mn = Math.min.apply(null, x.r);
+      return '<button type="button" class="sample" data-resumen="' + esc2(x.mesa) + '">' +
+        '<div class="top"><span class="code">Mesa ' + esc2(x.mesa) + '<em>' + (ADMIN ? x.n + " catador" + (x.n === 1 ? "" : "es") : x.tazas + " tazas") + '</em></span><span class="pill ' + (b.low ? "low" : "") + '">' + (b.t.split(" · ")[1] || b.t) + '</span></div>' +
+        '<div class="desc">' + (esc2(x.cafe) || "Café sin nombre") + '</div><div class="val">' + f2(x.score) + '</div>' +
+        '<div><div class="spark" aria-hidden="true">' + x.r.map(function (v) { return '<i class="' + (v === mn && mn < Math.max.apply(null, x.r) ? "lo" : "") + '" style="height:' + (v / 9 * 100) + '%"></i>'; }).join("") + '</div>' +
+        '<div class="spark-lbl" aria-hidden="true">' + CRITERIA.map(function (c) { return '<span>' + c.ab + '</span>'; }).join("") + '</div></div>' +
+        '<div class="meta">' + (x.u || x.d ? (x.u ? '<span class="tag">NU ' + fmtR(+x.u.toFixed(2)) + '</span>' : "") + (x.d ? '<span class="tag">DEF ' + fmtR(+x.d.toFixed(2)) + '</span>' : "") : "Sin deducciones") + '</div></button>';
+    }).join("");
+    var orden = L.slice().sort(function (a, b) {
+      if (a.score !== null && b.score !== null) return b.score - a.score;
+      if (a.score !== null) return -1; if (b.score !== null) return 1;
+      return a.mesa.localeCompare(b.mesa, "es", { numeric: true });
+    });
+    var pos = 0;
+    document.getElementById("rank").innerHTML = '<table><thead><tr><th>#</th><th>Mesa</th><th>Café</th>' + (ADMIN ? '<th>Catadores</th>' : "") +
+      CRITERIA.map(function (c) { return '<th title="' + c.es + '">' + c.sh + '</th>'; }).join("") + '<th>NU</th><th>DEF</th><th>Puntaje</th></tr></thead><tbody>' +
+      orden.map(function (x) {
+        if (x.score === null) return '<tr class="click pend" data-resumen="' + esc2(x.mesa) + '"><td>—</td><td>' + esc2(x.mesa) + '</td><td>' + esc2(x.cafe) + '</td>' + (ADMIN ? '<td class="mono">0</td>' : "") +
+          CRITERIA.map(function () { return '<td class="mono">—</td>'; }).join("") + '<td>—</td><td>—</td><td>Sin evaluar</td></tr>';
+        pos++;
+        return '<tr class="click" data-resumen="' + esc2(x.mesa) + '"><td class="mono">' + pos + '</td><td><b>' + esc2(x.mesa) + '</b></td><td>' + esc2(x.cafe) + '</td>' + (ADMIN ? '<td class="mono">' + x.n + '</td>' : "") +
+          x.r.map(function (v) { return '<td class="mono">' + fmtR(+v.toFixed(2)) + '</td>'; }).join("") +
+          '<td class="mono">' + fmtR(+x.u.toFixed(2)) + '</td><td class="mono">' + fmtR(+x.d.toFixed(2)) + '</td><td class="mono"><b>' + f2(x.score) + '</b></td></tr>';
+      }).join("") + '</tbody></table>';
+    document.querySelector("#t-rank").textContent = "Ranking de muestras de la tarea";
+    document.querySelector("#t-rank + .sub").textContent = ADMIN
+      ? "Promedio de los catadores por criterio en cada mesa. Solo cuentan las evaluaciones completas."
+      : "Tu nota por criterio en cada mesa. Toca una fila para abrirla.";
+    var rs = document.getElementById("reset-all"); rs.hidden = true; rs.style.display = "none";
+    var cp = document.getElementById("copy-all"); cp.textContent = ADMIN ? "Descargar para Excel" : "Copiar todo para Excel";
+  }
+  var renderHomeOriginal = renderHome;
+  renderHome = renderResumen;
+  function abrirMesaResumen(e) {
+    var b = e.target.closest("[data-resumen]"); if (!b) return;
+    e.stopPropagation();
+    var m = buscar(b.dataset.resumen); if (!m) return;
+    entrar(m, true); navigate(N_SAMPLES === 1 ? "muestra-001" : "inicio");
+  }
+  document.getElementById("samples").addEventListener("click", abrirMesaResumen, true);
+  document.getElementById("rank").addEventListener("click", abrirMesaResumen, true);
+  // Excel: el admin descarga todo lo del servidor; el catador copia todas sus mesas.
+  document.getElementById("copy-all").addEventListener("click", function (e) {
+    if (!TAREA) return;
+    e.stopImmediatePropagation();
+    var msg = document.getElementById("copy-msg");
+    if (ADMIN) { location.href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id); msg.textContent = "Descargando el archivo para Excel con todas las evaluaciones."; return; }
+    var cab = ["Tarea", "Mesa", "Café"].concat(CRITERIA.map(function (c) { return c.es; }),
+      ["Tazas", "No uniformes", "Defectuosas", "Puntaje", "Fragancia (enzimáticos)", "Aroma (caramelizados)", "Sabor (destilación seca)", "Post gusto (sabores básicos)", "Acidez", "Cuerpo"]);
+    var filas = [cab.join("\t")];
+    datosResumen().forEach(function (x) {
+      if (x.score === null) return;
+      var d = x.desc || {}, j = function (k) { return (d[k] || []).join(", "); };
+      filas.push([titulo(TAREA), x.mesa, x.cafe].concat(x.r.map(function (v) { return +v.toFixed(2); }),
+        [x.tazas, x.u, x.d, x.score, j("fr"), j("ar"), j("sa"), j("pg"), j("ac"), j("bo")]).join("\t"));
+    });
+    var hecho = function () { msg.textContent = "Copiada(s) " + (filas.length - 1) + " muestra(s). Pégalas en Excel o Google Sheets."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(filas.join("\n")).then(hecho, function () { msg.textContent = "El navegador no permitió copiar."; });
+    else msg.textContent = "El navegador no permitió copiar.";
+  }, true);
+
+
   route();
 })(window.CVA_CONFIG, window.CVA_ADMIN);
