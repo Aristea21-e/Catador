@@ -318,3 +318,23 @@ footer { background: transparent; border-top: 1px solid var(--line); border-radi
   .ui-icon-btn:hover { background: transparent; }
   .sample:hover { transform: none; border-color: var(--line); box-shadow: var(--shadow); }
 }
+
+/* Tazas: tres opciones visibles por taza */
+.taza-lista { display: grid; gap: 8px; margin: 10px 0 6px; }
+.taza-fila2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); }
+.taza-fila2.t1 { border-color: var(--warn); background: #fffaf0; }
+.taza-fila2.t2 { border-color: var(--cherry); background: #fff6f5; }
+.taza-nom { font-weight: 800; font-size: 15px; min-width: 76px; }
+.taza-ops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1 1 260px; }
+.taza-op { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 52px; padding: 6px 4px; border-radius: 10px; line-height: 1.15; color: var(--ink); }
+.op-nom { font-size: 13px; font-weight: 800; }
+.op-val { font-size: 12px; font-weight: 800; color: var(--muted); }
+.taza-op.op0.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+.taza-op.op1.sel { background: var(--warn); border-color: var(--warn); color: #fff; }
+.taza-op.op2.sel { background: var(--cherry); border-color: var(--cherry); color: #fff; }
+.taza-op.sel .op-val { color: #fff; }
+@media (hover: none) {
+  .taza-op.op0.sel:hover { background: var(--accent); border-color: var(--accent); }
+  .taza-op.op1.sel:hover { background: var(--warn); border-color: var(--warn); }
+  .taza-op.op2.sel:hover { background: var(--cherry); border-color: var(--cherry); }
+}

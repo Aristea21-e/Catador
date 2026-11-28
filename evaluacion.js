@@ -130,11 +130,15 @@
       if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
     });
     html += '<div class="ev-tazas"><h3>Tazas de la muestra (' + e.tz.length + ')</h3>' +
-      '<p class="sub">Toca una taza para marcarla: Uniforme → No uniforme (−2) → Defectuosa (−4).</p><div class="taza-fila">' +
+      '<p class="sub">Elige el estado de cada taza. No uniforme resta 2 puntos y defectuosa resta 4.</p><div class="taza-lista">' +
       e.tz.map(function (t, k) {
-        var est = ["Uniforme", "No uniforme −2", "Defectuosa −4"][t];
-        return '<button type="button" class="taza t' + t + '" data-taza="' + k + '" aria-label="Taza ' + (k + 1) + ': ' + est + '">' +
-          '<span class="taza-ico" aria-hidden="true">☕</span><span class="taza-num">Taza ' + (k + 1) + '</span><span class="taza-est">' + est + '</span></button>';
+        var ops = [["Uniforme", "✓"], ["No uniforme", "−2"], ["Defectuosa", "−4"]];
+        return '<div class="taza-fila2 t' + t + '" role="radiogroup" aria-label="Taza ' + (k + 1) + '">' +
+          '<span class="taza-nom"><span aria-hidden="true">☕</span> Taza ' + (k + 1) + '</span><div class="taza-ops">' +
+          ops.map(function (o, j) {
+            return '<button type="button" role="radio" class="taza-op op' + j + (t === j ? " sel" : "") + '" aria-checked="' + (t === j) + '" data-taza="' + k + '" data-est="' + j + '">' +
+              '<span class="op-nom">' + o[0] + '</span><span class="op-val">' + o[1] + '</span></button>';
+          }).join("") + '</div></div>';
       }).join("") + '</div></div>' +
       '<div class="presets"><button type="button" class="danger" id="ev-vaciar">Borrar evaluación</button></div>';
     tarjeta.innerHTML = html;
@@ -161,7 +165,7 @@
     var b = evn.target.closest("button"); if (!b) return;
     var e = ev(S());
     if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
-    if (b.dataset.taza !== undefined) { var k = +b.dataset.taza; e.tz[k] = (e.tz[k] + 1) % 3; guardar(); return; }
+    if (b.dataset.taza !== undefined) { var k = +b.dataset.taza, est = +b.dataset.est; if (e.tz[k] !== est) { e.tz[k] = est; guardar(); } return; }
     if (b.dataset.d) {
       var lista = e.d[b.dataset.k], max = GRUPOS[Object.keys(GRUPOS).filter(function (g) { return GRUPOS[g].k === b.dataset.k; })[0]].max;
       var pos = lista.indexOf(b.dataset.d);
