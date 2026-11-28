@@ -3,7 +3,8 @@
    Solo para el admin. Si faltan datos del lote, primero los pide; luego se imprime o se guarda como PDF.
    ?tarea=ID            todas las muestras de la tarea
    &mesa=N&im=I         una sola muestra
-   &imprimir=1          abre el cuadro de impresión al cargar (si no falta nada) */
+   &imprimir=1          abre el cuadro de impresión al cargar (si no falta nada)
+   &pdf=1               descarga el PDF al cargar (si no falta nada) */
 require __DIR__ . '/lib.php';
 cva_sin_cache();
 if (!cva_es_admin()) { header('Location: ./admin.php'); exit; }
@@ -86,7 +87,7 @@ function radar($valores, $max, $etiquetas) {
         $a = -M_PI / 2 + 2 * M_PI * $i / $n; $r = $R * max(0, min($max, $v)) / $max;
         return [round($cx + $r * cos($a), 1), round($cy + $r * sin($a), 1)];
     };
-    $s = '<svg viewBox="0 0 460 330" class="radar" role="img" aria-label="Gráfico radial del promedio"><g stroke="#bbb" fill="none" stroke-width="1">';
+    $s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 330" width="920" height="660" font-family="Helvetica, Arial, sans-serif"><rect width="460" height="330" fill="#fff"/><g stroke="#bbb" fill="none" stroke-width="1">';
     $paso = $max === 15 ? 3 : 2;
     for ($k = $paso; $k <= $max; $k += $paso) {
         $p = []; for ($i = 0; $i < $n; $i++) $p[] = implode(',', $pt($i, $k));
@@ -105,7 +106,8 @@ function radar($valores, $max, $etiquetas) {
         $anc = abs($x - $cx) < 8 ? 'middle' : ($x > $cx ? 'start' : 'end');
         $s .= '<text x="' . $x . '" y="' . ($y + 4) . '" text-anchor="' . $anc . '">' . h($t) . '</text>';
     }
-    return $s . '</g></svg>';
+    // como imagen: así sale igual en pantalla, al imprimir y en el PDF descargado
+    return '<img class="radar" alt="Gráfico radial del promedio" src="data:image/svg+xml;base64,' . base64_encode($s . '</g></svg>') . '">';
 }
 
 /* Texto de notas armado con los descriptores (como "Notas: Frutos secos, Base: Nueces…") */
@@ -119,8 +121,11 @@ function lista($c, $conteo) {
     return implode(', ', array_map(function ($k) use ($c, $conteo) { return h($k) . ($conteo && $c[$k] > 1 ? ' (' . $c[$k] . ')' : ''); }, array_keys($c)));
 }
 
-$imprimir = !empty($_GET['imprimir']) && !$faltan && !$errorGuardar;
 $titulo = trim($tarea['tipo'] . ' ' . ($tarea['detalle'] ?? ''));
+$imprimir = !empty($_GET['imprimir']) && !$faltan && !$errorGuardar;
+$pdfAuto = !empty($_REQUEST['pdf']) && !$faltan && !$errorGuardar;
+$lotes = array_values(array_filter(array_map(function ($x) { return $x['datos']['lote'] ?? ''; }, $muestras)));
+$nombrePdf = 'Reporte-' . trim(preg_replace('/[^A-Za-z0-9]+/', '-', count($muestras) === 1 && $lotes ? $lotes[0] : strtr($titulo, ['Á'=>'A','É'=>'E','Í'=>'I','Ó'=>'O','Ú'=>'U','Ñ'=>'N','á'=>'a','é'=>'e','í'=>'i','ó'=>'o','ú'=>'u','ñ'=>'n','Ü'=>'U','ü'=>'u'])), '-') . '.pdf';
 ?><!DOCTYPE html>
 <html lang="es">
 <head>
@@ -172,6 +177,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
 .pide .acc { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
 .pide button { font: 700 15px system-ui, sans-serif; padding: 10px 18px; border-radius: 8px; border: 0; background: #7b3fa0; color: #fff; cursor: pointer; }
 .ok { color: #1f6b52; font-weight: 700; } .err { color: #a3342b; font-weight: 700; }
+.exportando .hoja { width: 210mm; min-height: 296.5mm; margin: 0; box-shadow: none; }
 @media print {
   body { background: #fff; }
   .barra, .pide { display: none !important; }
@@ -182,14 +188,18 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
 </head>
 <body>
 <div class="barra">
-  <button type="button" onclick="window.print()"<?= $faltan ? ' disabled style="opacity:.5;cursor:not-allowed" title="Completa primero los datos que faltan"' : '' ?>>Imprimir / Guardar PDF</button>
+  <?php $bloq = $faltan ? ' disabled style="opacity:.5;cursor:not-allowed" title="Completa primero los datos que faltan"' : ''; ?>
+  <button type="button" id="bajar-pdf"<?= $bloq ?>>Descargar PDF</button>
+  <button type="button" onclick="window.print()"<?= $bloq ?>>Imprimir</button>
   <a class="sec" href="./?admin=1#configurar">Volver al panel</a>
   <span><?= count($muestras) ?> muestra(s) · <?= h($titulo) ?></span>
+  <span id="pdf-msg" class="ok"></span>
 </div>
 
 <?php if ($faltan || $guardado || $errorGuardar): ?>
 <form class="pide" method="post">
   <input type="hidden" name="token" value="<?= h(cva_token()) ?>">
+  <?php if (!empty($_REQUEST['pdf'])): ?><input type="hidden" name="pdf" value="1"><?php endif; ?>
   <?php if ($faltan): ?>
   <h2>Faltan datos para el reporte</h2>
   <p>Registra los datos de cada lote (los campos en amarillo están vacíos). Se guardan en la tarea y no hay que volver a escribirlos.</p>
@@ -219,6 +229,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
 
 <?php if (!$muestras): ?><div class="pide"><p>Esta tarea no tiene muestras.</p></div><?php endif; ?>
 
+<div id="hojas">
 <?php foreach ($muestras as $n => $x):
     $dat = $x['datos'];
     $completas = array_values(array_filter($x['ev'], function ($e) { return !empty($e['completa']); }));
@@ -288,6 +299,34 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
   <div class="pie"><span><?= h(mb_strimwidth($titLote, 0, 38, '...')) ?></span><span>Café &amp; Cacao · Impresión creada en <?= date('Y-m-d H:i') ?></span><span><?= $n + 1 ?>/<?= count($muestras) ?></span></div>
 </div>
 <?php endforeach; ?>
+</div>
+<script src="html2pdf.min.js"></script>
+<script>
+(function () {
+  var nombre = <?= json_encode($nombrePdf) ?>, msg = document.getElementById("pdf-msg");
+  function bajar() {
+    var b = document.getElementById("bajar-pdf"); if (!b || b.disabled) return;
+    if (!window.html2pdf) { msg.textContent = "No se pudo cargar el generador de PDF. Usa Imprimir → Guardar como PDF."; return; }
+    b.disabled = true; b.textContent = "Generando PDF…"; msg.textContent = "";
+    document.body.classList.add("exportando");
+    var cont = document.getElementById("hojas");
+    html2pdf().set({
+      margin: 0, filename: nombre, image: { type: "jpeg", quality: 0.96 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["css"], before: ".salto", avoid: ["tr", ".graf"] }
+    }).from(cont).save().then(function () {
+      document.body.classList.remove("exportando"); b.disabled = false; b.textContent = "Descargar PDF";
+      msg.textContent = "PDF descargado: " + nombre;
+    }).catch(function () {
+      document.body.classList.remove("exportando"); b.disabled = false; b.textContent = "Descargar PDF";
+      msg.textContent = "No se pudo generar el PDF. Usa Imprimir → Guardar como PDF.";
+    });
+  }
+  var b = document.getElementById("bajar-pdf"); if (b) b.addEventListener("click", bajar);
+  <?php if ($pdfAuto): ?>window.addEventListener("load", function () { setTimeout(bajar, 300); });<?php endif; ?>
+})();
+</script>
 <?php if ($imprimir): ?><script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });</script><?php endif; ?>
 </body>
 </html>

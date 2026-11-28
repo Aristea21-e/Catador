@@ -429,7 +429,7 @@
       document.getElementById("res-csv").href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id);
       var esEval = esEvaluacion(TAREA), rep = document.getElementById("res-rep");
       rep.hidden = !esEval; rep.style.display = esEval ? "" : "none";
-      rep.href = "reporte.php?imprimir=1&tarea=" + encodeURIComponent(TAREA.id);
+      rep.href = "reporte.php?pdf=1&tarea=" + encodeURIComponent(TAREA.id);
       fetch("resultados.php?tarea=" + encodeURIComponent(TAREA.id), { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (res) {
@@ -445,7 +445,7 @@
                 '<td class="mono"><b>' + (f.puntaje === null ? "—" : Number(f.puntaje).toFixed(2)) + '</b></td><td class="mono">' + f.no_uniformes + '</td><td class="mono">' + f.defectuosas + '</td>' +
                 '<td style="text-align:left">' + (f.completa ? '<span class="pill">Completa</span>' : '<span class="tag">Faltan ' + falta + '</span>') + '</td>' +
                 '<td style="text-align:left">' + esc2(fecha(f.actualizado)) + '</td>' +
-                (esEval ? '<td><a href="reporte.php?imprimir=1&tarea=' + encodeURIComponent(TAREA.id) + '&mesa=' + encodeURIComponent(f.mesa) + '&im=' + (f.im || 0) + '" target="_blank" rel="noopener">Reporte</a></td>' : '') + '</tr>';
+                (esEval ? '<td><a href="reporte.php?pdf=1&tarea=' + encodeURIComponent(TAREA.id) + '&mesa=' + encodeURIComponent(f.mesa) + '&im=' + (f.im || 0) + '" target="_blank" rel="noopener">PDF</a></td>' : '') + '</tr>';
             }).join("") + '</tbody></table>' : "";
         }).catch(function () { document.getElementById("res-sub").textContent = "No se pudieron cargar los resultados."; });
     }
