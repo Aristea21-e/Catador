@@ -116,15 +116,50 @@
         '<div class="samples">' + mesas.map(function (m) {
           var k = clave(m, t);
           var prev = k === config.clave ? { sig: config.sig, samples: samples } : g[k];
-          var tazas = prev && prev.sig === firma(m, t) ? prev.samples.slice(0, m.muestras.length).reduce(function (a, s) { return a + s.cups.length; }, 0) : 0;
+          var pr = progreso(m, t);
           var nombres = m.muestras.filter(Boolean).slice(0, 3).join(" · ");
           return '<button type="button" class="sample" data-t="' + esc2(t.id) + '" data-mesa="' + esc2(m.mesa) + '">' +
             '<div class="top"><span class="code">Mesa ' + esc2(m.mesa) + '</span>' + (k === config.clave ? '<span class="pill">Actual</span>' : "") + '</div>' +
-            '<div class="desc">' + (esc2(nombres) || "Sin nombres") + '</div>' +
-            '<div class="val" style="font-size:22px">' + m.muestras.length + ' muestra' + (m.muestras.length > 1 ? "s" : "") + '</div>' +
-            '<div class="meta">' + (tazas ? tazas + " taza(s) registradas · continuar" : "Sin tazas todavía") + '</div></button>';
+            '<div class="val" style="font-size:20px;line-height:1.2">' + (esc2(nombres) || "Café sin nombre") + '</div>' +
+            '<div class="desc">' + m.tazas + ' taza' + (m.tazas > 1 ? "s" : "") + '</div>' +
+            '<div class="meta">' + (pr.tipo === "ok" ? "Evaluada · puntaje " + pr.txt : pr.tipo === "va" ? pr.txt + " criterios · continuar" : "Sin empezar") + '</div></button>';
         }).join("") + '</div></section>';
     }).join("");
+  }
+
+  /* Avance de una mesa: sin empezar, criterios que faltan o puntaje */
+  function progreso(m, t) {
+    var k = clave(m, t), g = ls(K_GUARDADAS) || {};
+    var prev = k === config.clave ? { sig: config.sig, samples: samples } : g[k];
+    if (!prev || prev.sig !== firma(m, t) || !prev.samples || !prev.samples[0]) return { tipo: "nada", txt: "Sin empezar" };
+    var s0 = prev.samples[0];
+    if (s0.cups && s0.cups.length) { var r = result(s0); return { tipo: "ok", txt: fmt(r.score), score: r.score }; }
+    var faltan = s0.ev ? s0.ev.r.filter(function (v) { return !(v >= 1); }).length : 8;
+    return faltan < 8 ? { tipo: "va", txt: "Faltan " + faltan } : { tipo: "nada", txt: "Sin empezar" };
+  }
+
+  /* Fila de mesas en la evaluación: pasar de una mesa a otra sin perder lo avanzado */
+  var fila = document.createElement("div");
+  fila.className = "mesas-fila"; fila.setAttribute("role", "tablist"); fila.setAttribute("aria-label", "Mesas de la tarea");
+  document.querySelector("#view-detail .detail-bar").after(fila);
+  fila.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.otras) { elegir = true; route(); return; }
+    var m = buscar(b.dataset.mesa); if (!m || clave(m) === config.clave) return;
+    entrar(m, true); navigate(N_SAMPLES === 1 ? "muestra-001" : "inicio");
+    var act = fila.querySelector(".sel"); if (act) act.scrollIntoView({ inline: "center", block: "nearest" });
+  });
+  function pintarFila() {
+    var det = document.getElementById("view-detail");
+    var mostrar = det && !det.hidden && TAREA && MESAS.length > 1;
+    var otras = !ADMIN && ACTIVAS.length > 1;
+    fila.hidden = !(mostrar || otras); fila.style.display = fila.hidden ? "none" : "";
+    if (fila.hidden) return;
+    fila.innerHTML = MESAS.map(function (m) {
+      var p = progreso(m), sel = clave(m) === config.clave;
+      return '<button type="button" role="tab" aria-selected="' + sel + '" class="mesa-tab ' + p.tipo + (sel ? " sel" : "") + '" data-mesa="' + esc2(m.mesa) + '">' +
+        '<span class="mt-nom">Mesa ' + esc2(m.mesa) + '</span><span class="mt-est">' + esc2(p.txt) + '</span></button>';
+    }).join("") + (otras ? '<button type="button" class="mesa-tab otras" data-otras="1"><span class="mt-nom">Otras tareas</span><span class="mt-est">Ver todas</span></button>' : "");
   }
 
   /* Cinta con la tarea en el panel principal */
@@ -161,7 +196,9 @@
       }
     }
     rutaOriginal();
+    pintarFila();
   };
+  window.cvaPintarFila = pintarFila;
 
   /* Botón "Cambiar mesa" en el panel */
   var cambiar = document.createElement("button");

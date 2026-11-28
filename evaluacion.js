@@ -77,7 +77,7 @@
   tarjeta.className = "card ev-card";
   tarjeta.id = "ev-card";
   var detalle = document.getElementById("view-detail");
-  detalle.querySelector(".detail-bar").after(tarjeta);
+  (detalle.querySelector(".mesas-fila") || detalle.querySelector(".detail-bar")).after(tarjeta);
   // La calificación por taza original y el registro de tazas ya no se usan.
   var original = document.querySelector("#d-grid > section.card");
   if (original) { original.hidden = true; original.style.display = "none"; }
@@ -215,6 +215,7 @@
     pintar();
     var lleno = s.cups.length > 0;
     var grid = document.getElementById("d-grid"); grid.hidden = !lleno; grid.style.display = lleno ? "" : "none";
+    if (window.cvaPintarFila) window.cvaPintarFila(); // avance de cada mesa al día
   };
   // Si la página ya abrió en una muestra, se vuelve a dibujar con la evaluación.
   if (!document.getElementById("view-detail").hidden) openDetail();

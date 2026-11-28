@@ -338,3 +338,20 @@ footer { background: transparent; border-top: 1px solid var(--line); border-radi
   .taza-op.op1.sel:hover { background: var(--warn); border-color: var(--warn); }
   .taza-op.op2.sel:hover { background: var(--cherry); border-color: var(--cherry); }
 }
+
+/* Fila de mesas: pasar de una mesa a otra mientras se evalúa */
+.mesas-fila { position: sticky; top: 60px; z-index: 20; display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 14px; padding: 10px 16px; background: var(--bg); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.mesas-fila::-webkit-scrollbar { display: none; }
+.mesa-tab { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 52px; min-width: 104px; padding: 6px 14px; border-radius: 12px; text-align: left; line-height: 1.2; color: var(--ink); background: var(--surface); }
+.mt-nom { font-weight: 800; font-size: 14px; }
+.mt-est { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.mesa-tab.va .mt-est { color: #a63a0c; }
+.mesa-tab.ok .mt-est { color: var(--accent); }
+.mesa-tab.ok::before { content: "✓"; position: absolute; }
+.mesa-tab { position: relative; }
+.mesa-tab.ok::before { top: 6px; right: 8px; font-size: 12px; font-weight: 800; color: var(--accent); }
+.mesa-tab.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mesa-tab.sel .mt-est, .mesa-tab.sel::before { color: #f1e6f8; }
+.mesa-tab.otras { border-style: dashed; color: var(--accent-ink); }
+@media (hover: none) { .mesa-tab.sel:hover { background: var(--accent); border-color: var(--accent); } }
+@media (min-width: 1024px) { body.ui-con-menu .mesas-fila { margin: 0 0 14px; padding: 10px 0; } }
