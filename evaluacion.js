@@ -211,7 +211,7 @@
   function enviarPendientes() {
     if (enviando) return;
     var claves = Object.keys(pendientes); if (!claves.length) return;
-    if (!yo.nombre) { ponerEstado("aviso", "Escribe tu nombre arriba para guardar tu evaluación."); return; }
+    if (!yo.nombre) { ponerEstado("aviso", "Escribe el nombre del evaluador arriba para guardar la evaluación."); return; }
     enviando = true;
     var k = claves[0], p = pendientes[k];
     fetch("registrar.php", {
@@ -336,10 +336,10 @@
     var s = S(), e = ev(s);
     var faltan = e.r.filter(function (v) { return !(v >= 1); }).length;
     var quien = (!yo.nombre || editarNombre)
-      ? '<div class="ev-nombre"><label for="ev-nom">Tu nombre</label><p class="sub">Así queda registrada tu evaluación para el admin.</p>' +
+      ? '<div class="ev-nombre"><label for="ev-nom">Nombre del evaluador</label><p class="sub">Así queda registrada la evaluación en los resultados y el reporte.</p>' +
         '<div class="ev-nombre-fila"><input id="ev-nom" type="text" maxlength="60" autocomplete="name" placeholder="Ej. Ana Torres" value="' + e2(yo.nombre || "") + '">' +
         '<button type="button" class="primary" id="ev-nom-ok">Guardar</button></div></div>'
-      : '<div class="ev-quien"><span>Catador: <b>' + e2(yo.nombre) + '</b></span><button type="button" class="ev-link" id="ev-nom-cambiar">Cambiar</button></div>';
+      : '<div class="ev-quien"><span>Evaluador: <b>' + e2(yo.nombre) + '</b></span><button type="button" class="ev-link" id="ev-nom-cambiar">Cambiar</button></div>';
     var html = quien + '<h2>Evaluación de la muestra</h2>' +
       '<p class="sub">Califica una sola vez el café de esta muestra. ' + (escala() === 15
         ? 'Descriptive Form: 1 bajo · 8 medio · 15 alto.'
@@ -442,7 +442,7 @@
   function guardarNombre() {
     var v = (document.getElementById("ev-nom") || {}).value || "";
     v = v.trim().slice(0, 60);
-    if (!v) { aviso2("Escribe tu nombre."); return; }
+    if (!v) { aviso2("Escribe el nombre del evaluador."); return; }
     yo.nombre = v; lsSet("cva-catador", yo); editarNombre = false;
     var s = S(); if (ev(s).r.some(function (x) { return x >= 1; })) programarEnvio(s);
     pintar(); enviarPendientes();

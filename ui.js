@@ -62,6 +62,7 @@
       navigate("configurar");
       setTimeout(function () { var r = document.getElementById("res-card"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
     });
+    var catar = item("catar", "Catar como evaluador", ICON.taza, null); catar.href = "./"; // vista de catador, con su nombre de evaluador
     var sep = document.createElement("div"); sep.className = "ui-sep"; side.append(sep);
     var out = item("salir", "Cerrar sesión", ICON.salir, null); out.href = "admin.php?salir=1";
     velo = document.createElement("div"); velo.className = "ui-velo"; velo.hidden = true;

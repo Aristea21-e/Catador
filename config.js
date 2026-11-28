@@ -343,7 +343,11 @@
         entrar(m0, true);
         var h0 = ""; try { h0 = location.hash; } catch (e) {}
         if (!/^#muestra-/.test(h0)) { try { history.replaceState(null, "", "#muestra-001"); } catch (e) {} }
-      } else { elegir = true; pasoTarea = null; }
+      } else {
+        elegir = true; pasoTarea = null;
+        var qt = null; try { qt = new URLSearchParams(location.search).get("tarea"); } catch (e) {}
+        if (qt && buscarTarea(qt)) pasoTarea = qt; // enlace del admin "Catar": abre las mesas de esa tarea
+      }
     }
   }
 
@@ -420,14 +424,14 @@
     var rcard = document.createElement("section");
     rcard.className = "card"; rcard.id = "res-card";
     rcard.innerHTML = '<div class="rank-head"><h2 style="margin:0" id="res-tit">Resultados</h2><div class="btns">' +
-      '<button type="button" id="res-act">Actualizar</button><a class="btn primary" id="res-rep" href="#" target="_blank" rel="noopener" hidden>Exportar reporte (PDF)</a><a class="btn primary" id="res-csv" href="#">Descargar para Excel</a></div></div>' +
+      '<button type="button" id="res-act">Actualizar</button><a class="btn primary" id="res-rep" href="#" target="_blank" rel="noopener">Exportar reporte (PDF)</a><a class="btn primary" id="res-csv" href="#">Descargar para Excel</a></div></div>' +
       '<p class="sub" id="res-sub">Evaluaciones guardadas por los catadores.</p><div class="tablewrap" id="res-tabla"></div>';
     mcard.after(rcard);
     function cargarResultados() {
       if (!TAREA) return;
       document.getElementById("res-tit").textContent = "Resultados · " + titulo(TAREA);
       document.getElementById("res-csv").href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id);
-      var esEval = esEvaluacion(TAREA), rep = document.getElementById("res-rep");
+      var esEval = true, rep = document.getElementById("res-rep"); // el reporte PDF está en todas las tareas
       rep.hidden = !esEval; rep.style.display = esEval ? "" : "none";
       rep.href = "reporte.php?pdf=1&tarea=" + encodeURIComponent(TAREA.id);
       fetch("resultados.php?tarea=" + encodeURIComponent(TAREA.id), { credentials: "same-origin", cache: "no-store" })
@@ -438,7 +442,7 @@
           document.getElementById("res-sub").textContent = filas.length
             ? filas.length + " evaluación(es) · " + completas + " completa(s). Se actualiza cada 30 segundos."
             : "Todavía no hay evaluaciones guardadas en esta tarea.";
-          document.getElementById("res-tabla").innerHTML = filas.length ? '<table><thead><tr><th>Mesa</th><th>Muestra</th><th style="text-align:left">Café</th><th style="text-align:left">Catador</th><th>Puntaje</th><th>NU</th><th>DEF</th><th style="text-align:left">Estado</th><th style="text-align:left">Actualizado</th>' + (esEval ? '<th></th>' : '') + '</tr></thead><tbody>' +
+          document.getElementById("res-tabla").innerHTML = filas.length ? '<table><thead><tr><th>Mesa</th><th>Muestra</th><th style="text-align:left">Café</th><th style="text-align:left">Evaluador</th><th>Puntaje</th><th>NU</th><th>DEF</th><th style="text-align:left">Estado</th><th style="text-align:left">Actualizado</th>' + (esEval ? '<th></th>' : '') + '</tr></thead><tbody>' +
             filas.map(function (f) {
               var falta = f.r.filter(function (v) { return v === null; }).length;
               return '<tr><td class="mono"><b>' + esc2(f.mesa) + '</b></td><td class="mono">' + esc2(f.muestra || "001") + '</td><td style="text-align:left">' + esc2(f.cafe || "—") + '</td><td style="text-align:left">' + esc2(f.nombre) + '</td>' +
@@ -495,6 +499,8 @@
           '<td style="text-align:left">' + (t.activa ? '<span class="pill">Activa</span>' : '<span style="color:var(--muted)">Inactiva</span>') + '</td>' +
           '<td style="text-align:left"><div class="btns" style="display:flex;gap:6px;flex-wrap:wrap">' +
           (sel ? '<button type="button" disabled>Editando</button>' : '<button type="button" data-t-sel="' + t.id + '">Editar mesas</button>') +
+          '<a class="btn" href="reporte.php?pdf=1&tarea=' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener" title="Descargar el reporte de todas las muestras">Reporte PDF</a>' +
+          (t.activa ? '<a class="btn" href="./?tarea=' + encodeURIComponent(t.id) + '" title="Calificar esta tarea como evaluador">Catar</a>' : '') +
           (t.activa ? '<button type="button" data-t-off="' + t.id + '">Desactivar</button>' : '<button type="button" class="primary" data-t-on="' + t.id + '">Activar</button>') +
           '<button type="button" class="danger" data-t-del="' + t.id + '">Eliminar</button></div></td></tr>';
       }).join("") : '<tr><td colspan="5" style="color:var(--muted)">Todavía no hay tareas. Crea la primera arriba.</td></tr>';
