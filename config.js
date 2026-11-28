@@ -368,12 +368,15 @@
       '  <div class="field"><label for="t-tipo">Tipo de tarea</label><select id="t-tipo" style="font:15px var(--body);padding:9px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">' +
       TIPOS.map(function (t) { return '<option>' + t + '</option>'; }).join("") + '</select></div>' +
       '  <div class="field"><label for="t-formato">Formato de evaluación</label><select id="t-formato" style="font:15px var(--body);padding:9px 11px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">' +
-      '<option value="9">' + FORMATOS["9"] + '</option><option value="15">' + FORMATOS["15"] + '</option></select>' +
-      '<small>Se elige al crear la tarea y no cambia después.</small></div>' +
+      '<option value="9">SCA CVA Affective (1–9)</option><option value="15">SCA CVA (1–15)</option></select>' +
+      '<small id="t-formato-ayuda">' + FORMATOS["9"] + '. Se elige al crear la tarea y no cambia después.</small></div>' +
       '  <div class="field"><label for="t-detalle">Descripción</label><input id="t-detalle" type="text" maxlength="120" placeholder="Ej. Catación de lotes de Jaén"><small id="t-ayuda">Opcional. Obligatoria si eliges OTRO.</small></div>' +
       '</div><div class="presets"><button type="button" class="primary" id="t-crear">Crear tarea</button></div>' +
       '<div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Tarea</th><th style="text-align:left">Registrada</th><th style="text-align:left">Mesas</th><th style="text-align:left">Estado</th><th style="text-align:left">Acciones</th></tr></thead><tbody id="t-lista"></tbody></table></div>';
     form.prepend(tarjeta);
+    document.getElementById("t-formato").addEventListener("change", function () {
+      document.getElementById("t-formato-ayuda").textContent = FORMATOS[this.value] + ". Se elige al crear la tarea y no cambia después.";
+    });
     document.getElementById("t-tipo").addEventListener("change", function () {
       document.getElementById("t-ayuda").textContent = this.value === "OTRO" ? "Obligatoria: escribe de qué se trata." : "Opcional. Obligatoria si eliges OTRO.";
     });
