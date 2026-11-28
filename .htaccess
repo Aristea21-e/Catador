@@ -1,4 +1,8 @@
-# Que los navegadores siempre pidan la última versión de la mesa
+# Que los navegadores siempre pidan la última versión
 <FilesMatch "\.(html|js)$">
   Header set Cache-Control "no-cache, must-revalidate"
 </FilesMatch>
+# lib.php solo se usa desde los otros archivos PHP
+<Files "lib.php">
+  Require all denied
+</Files>
