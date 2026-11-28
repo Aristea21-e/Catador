@@ -38,6 +38,7 @@
     if (isNaN(d)) return "";
     return d.toLocaleString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
   }
+  function esEvaluacion(t) { return !!t && String(t.tipo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase() === "EVALUACION"; }
   function titulo(t) { return t ? t.tipo + (t.detalle ? " · " + t.detalle : "") : ""; }
 
   var TAREAS = ADMIN && Array.isArray(ADMIN.tareas) ? ADMIN.tareas : [];
@@ -419,13 +420,16 @@
     var rcard = document.createElement("section");
     rcard.className = "card"; rcard.id = "res-card";
     rcard.innerHTML = '<div class="rank-head"><h2 style="margin:0" id="res-tit">Resultados</h2><div class="btns">' +
-      '<button type="button" id="res-act">Actualizar</button><a class="btn primary" id="res-csv" href="#">Descargar para Excel</a></div></div>' +
+      '<button type="button" id="res-act">Actualizar</button><a class="btn primary" id="res-rep" href="#" target="_blank" rel="noopener" hidden>Exportar reporte (PDF)</a><a class="btn primary" id="res-csv" href="#">Descargar para Excel</a></div></div>' +
       '<p class="sub" id="res-sub">Evaluaciones guardadas por los catadores.</p><div class="tablewrap" id="res-tabla"></div>';
     mcard.after(rcard);
     function cargarResultados() {
       if (!TAREA) return;
       document.getElementById("res-tit").textContent = "Resultados · " + titulo(TAREA);
       document.getElementById("res-csv").href = "resultados.php?csv=1&tarea=" + encodeURIComponent(TAREA.id);
+      var esEval = esEvaluacion(TAREA), rep = document.getElementById("res-rep");
+      rep.hidden = !esEval; rep.style.display = esEval ? "" : "none";
+      rep.href = "reporte.php?imprimir=1&tarea=" + encodeURIComponent(TAREA.id);
       fetch("resultados.php?tarea=" + encodeURIComponent(TAREA.id), { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (res) {
@@ -434,13 +438,14 @@
           document.getElementById("res-sub").textContent = filas.length
             ? filas.length + " evaluación(es) · " + completas + " completa(s). Se actualiza cada 30 segundos."
             : "Todavía no hay evaluaciones guardadas en esta tarea.";
-          document.getElementById("res-tabla").innerHTML = filas.length ? '<table><thead><tr><th>Mesa</th><th>Muestra</th><th style="text-align:left">Café</th><th style="text-align:left">Catador</th><th>Puntaje</th><th>NU</th><th>DEF</th><th style="text-align:left">Estado</th><th style="text-align:left">Actualizado</th></tr></thead><tbody>' +
+          document.getElementById("res-tabla").innerHTML = filas.length ? '<table><thead><tr><th>Mesa</th><th>Muestra</th><th style="text-align:left">Café</th><th style="text-align:left">Catador</th><th>Puntaje</th><th>NU</th><th>DEF</th><th style="text-align:left">Estado</th><th style="text-align:left">Actualizado</th>' + (esEval ? '<th></th>' : '') + '</tr></thead><tbody>' +
             filas.map(function (f) {
               var falta = f.r.filter(function (v) { return v === null; }).length;
               return '<tr><td class="mono"><b>' + esc2(f.mesa) + '</b></td><td class="mono">' + esc2(f.muestra || "001") + '</td><td style="text-align:left">' + esc2(f.cafe || "—") + '</td><td style="text-align:left">' + esc2(f.nombre) + '</td>' +
                 '<td class="mono"><b>' + (f.puntaje === null ? "—" : Number(f.puntaje).toFixed(2)) + '</b></td><td class="mono">' + f.no_uniformes + '</td><td class="mono">' + f.defectuosas + '</td>' +
                 '<td style="text-align:left">' + (f.completa ? '<span class="pill">Completa</span>' : '<span class="tag">Faltan ' + falta + '</span>') + '</td>' +
-                '<td style="text-align:left">' + esc2(fecha(f.actualizado)) + '</td></tr>';
+                '<td style="text-align:left">' + esc2(fecha(f.actualizado)) + '</td>' +
+                (esEval ? '<td><a href="reporte.php?imprimir=1&tarea=' + encodeURIComponent(TAREA.id) + '&mesa=' + encodeURIComponent(f.mesa) + '&im=' + (f.im || 0) + '" target="_blank" rel="noopener">Reporte</a></td>' : '') + '</tr>';
             }).join("") + '</tbody></table>' : "";
         }).catch(function () { document.getElementById("res-sub").textContent = "No se pudieron cargar los resultados."; });
     }

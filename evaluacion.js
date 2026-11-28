@@ -338,6 +338,8 @@
       else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
       if (escala() === 15 && EXTRA15[i]) html += grupo(EXTRA15[i], e);
     });
+    html += '<div class="ev-notas"><label for="ev-notas">Notas de la catación <span>(opcional)</span></label>' +
+      '<textarea id="ev-notas" maxlength="300" rows="2" placeholder="Ej. Frutos secos, fondo a algarrobina, final largo">' + e2(e.n || "") + '</textarea></div>';
     html += '<div class="ev-tazas"><h3>Tazas de la muestra (' + e.tz.length + ')</h3>' +
       '<p class="sub">Elige el estado de cada taza. No uniforme resta 2 puntos y defectuosa resta 4.</p><div class="taza-lista">' +
       e.tz.map(function (t, k) {
@@ -391,6 +393,11 @@
       else { aviso2("Puedes elegir hasta " + max + ". Quita uno para cambiarlo."); return; }
       guardar();
     }
+  });
+  // Notas libres: se guardan sin volver a pintar la tarjeta (para no perder lo que se escribe)
+  tarjeta.addEventListener("input", function (evn) {
+    if (evn.target.id !== "ev-notas") return;
+    var s = S(); ev(s).n = evn.target.value.slice(0, 300); persist(); programarEnvio(s);
   });
   // Arrastrar o tocar sobre el termómetro
   var arrastrando = null;

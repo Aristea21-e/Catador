@@ -54,7 +54,7 @@ $registro = [
     'mesa' => $mesaNum, 'muestra' => str_pad((string) ($iMuestra + 1), 3, '0', STR_PAD_LEFT), 'im' => $iMuestra,
     'cafe' => (string) ($mesa['muestras'][$iMuestra] ?? ''),
     'catador' => $catador, 'nombre' => $nombre, 'actualizado' => date('c'),
-    'r' => $r, 'tz' => $tz, 'd' => $desc, 'completa' => $completa,
+    'r' => $r, 'tz' => $tz, 'd' => $desc, 'n' => mb_substr(trim((string) ($ev['n'] ?? '')), 0, 300), 'completa' => $completa,
     'no_uniformes' => $u, 'defectuosas' => $def,
     'puntaje' => $completa ? cva_puntaje($r, $u, $def, cva_escala($tarea)) : null, 'escala' => cva_escala($tarea),
 ];

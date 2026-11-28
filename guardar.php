@@ -54,6 +54,8 @@ switch ($accion) {
         $mesas = $in['mesas'] ?? null;
         if (!is_array($mesas) || count($mesas) > CVA_MAX_MESAS) falla('Máximo ' . CVA_MAX_MESAS . ' mesas por tarea');
         $limpias = []; $vistas = [];
+        $previos = []; // datos del lote ya registrados (se conservan al editar las mesas)
+        foreach (($d['tareas'][$idx]['mesas'] ?? []) as $pm) if (!empty($pm['datos'])) $previos[(string) $pm['mesa']] = $pm['datos'];
         foreach ($mesas as $m) {
             $num = trim((string) ($m['mesa'] ?? ''));
             $muestras = $m['muestras'] ?? null;
@@ -70,7 +72,9 @@ switch ($accion) {
                 if ($v < 1 || $v > CVA_MAX_TAZAS) falla("Mesa $num: cada muestra debe tener entre 1 y " . CVA_MAX_TAZAS . ' tazas');
                 $tazas[] = $v;
             }
-            $limpias[] = ['mesa' => $num, 'muestras' => array_map(function ($x) { return mb_substr(trim((string) $x), 0, 80); }, $muestras), 'tazas' => $tazas];
+            $fila = ['mesa' => $num, 'muestras' => array_map(function ($x) { return mb_substr(trim((string) $x), 0, 80); }, $muestras), 'tazas' => $tazas];
+            if (isset($previos[$num])) $fila['datos'] = array_slice(array_values($previos[$num]), 0, count($muestras));
+            $limpias[] = $fila;
         }
         if (!$limpias && !empty($d['tareas'][$idx]['activa'])) falla('La tarea activa debe tener al menos una mesa. Desactívala primero.');
         $d['tareas'][$idx]['mesas'] = $limpias;

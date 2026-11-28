@@ -296,6 +296,11 @@ footer { background: transparent; border-top: 1px solid var(--line); border-radi
 .desc-chip.neg.sel::after { background: var(--cherry); }
 
 /* Tazas: tocar para marcar */
+.ev-notas { margin: 14px 0 4px; }
+.ev-notas label { display: block; font-weight: 800; font-size: 15px; margin-bottom: 6px; }
+.ev-notas label span { font-weight: 400; color: var(--muted); font-size: 13px; }
+.ev-notas textarea { width: 100%; font: 15px var(--body); padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); resize: vertical; }
+.ev-notas textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .ev-tazas { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 16px; }
 .ev-tazas h3 { margin: 0 0 2px; font: 800 17px var(--display); }
 .taza-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 10px 0 6px; }
