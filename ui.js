@@ -24,6 +24,13 @@
   }
   top.append(logo());
   var esp = document.createElement("div"); esp.className = "ui-esp"; top.append(esp);
+  var cambiarTop = document.createElement("button");
+  cambiarTop.type = "button"; cambiarTop.className = "ui-cambiar"; cambiarTop.textContent = "Cambiar mesa"; cambiarTop.hidden = true;
+  function botonCambiar() {
+    return Array.prototype.filter.call(document.querySelectorAll("#view-home .mesa-chip button"), function (b) { return b.textContent === "Cambiar mesa"; })[0];
+  }
+  cambiarTop.addEventListener("click", function () { var b = botonCambiar(); if (b) b.click(); });
+  if (!ADMIN) top.append(cambiarTop);
   var quien = document.createElement("div"); quien.className = "ui-quien"; top.append(quien);
   var avatar = document.createElement("div"); avatar.className = "ui-avatar"; avatar.setAttribute("aria-hidden", "true");
   avatar.textContent = ADMIN ? "AD" : "";
@@ -90,6 +97,16 @@
     var det = [c ? c.textContent : "", m && m !== "Mesa —" ? m : ""].filter(Boolean).join(" · ");
     quien.textContent = ADMIN ? "Admin" : "Catador";
     var sm = document.createElement("small"); sm.textContent = det; quien.append(sm);
+    // Mesa con un solo café: sin Anterior/Siguiente y el nombre lo define el admin.
+    var una = typeof N_SAMPLES !== "undefined" && N_SAMPLES === 1;
+    var nav = document.querySelector("#view-detail .navbtns");
+    if (nav) { nav.hidden = una; nav.style.display = una ? "none" : ""; }
+    var back = document.getElementById("back");
+    if (back) { if (!back.dataset.orig) back.dataset.orig = back.textContent; back.textContent = una ? "← Resumen de la mesa" : back.dataset.orig; }
+    var desc = document.getElementById("d-desc");
+    if (desc && !ADMIN) { desc.readOnly = true; desc.setAttribute("aria-readonly", "true"); desc.style.background = "var(--bg)"; }
+    var bc = botonCambiar();
+    cambiarTop.hidden = !bc || bc.hidden || !!document.getElementById("view-mesas") && !document.getElementById("view-mesas").hidden;
     actualizarBarra();
   }
   var rutaPrevia = route;

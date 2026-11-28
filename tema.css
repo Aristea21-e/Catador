@@ -167,6 +167,8 @@ footer { background: transparent; border-top: 1px solid var(--line); border-radi
   width: 40px; height: 40px; border-radius: 50%; display: inline-grid; place-items: center;
   background: var(--orange); color: #fff; font: 800 14px var(--body); flex: none;
 }
+.ui-cambiar { min-height: 38px; padding: 6px 12px; font-size: 13px; border-radius: 999px; }
+.ui-cambiar[hidden] { display: none; }
 .ui-quien { text-align: right; line-height: 1.15; font-size: 14px; font-weight: 800; }
 .ui-quien small { display: block; color: var(--muted); font-weight: 600; font-size: 12px; }
 @media (max-width: 420px) { .ui-quien { display: none; } }

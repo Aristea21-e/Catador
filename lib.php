@@ -5,6 +5,7 @@
 
 const CVA_MAX_MUESTRAS = 24;
 const CVA_MAX_MESAS = 40;
+const CVA_MAX_TAZAS = 10;
 const CVA_TIPOS = ['CLASE', 'EVALUACIÓN', 'INFORME', 'OTRO'];
 const CVA_MAX_TAREAS = 300;
 date_default_timezone_set('America/Lima');

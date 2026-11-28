@@ -24,7 +24,9 @@
   function norm(m) {
     var names = (Array.isArray(m && m.muestras) ? m.muestras : []).slice(0, MAX_SAMPLES)
       .map(function (n) { return String(n == null ? "" : n); });
-    return { mesa: String(m && m.mesa != null ? m.mesa : "").trim() || "—", muestras: names.length ? names : [""] };
+    var tz = parseInt(m && m.tazas, 10);
+    return { mesa: String(m && m.mesa != null ? m.mesa : "").trim() || "—", muestras: names.length ? names : [""],
+             tazas: isNaN(tz) ? 5 : Math.min(10, Math.max(1, tz)) };
   }
   function esc2(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fecha(iso) {
@@ -48,7 +50,7 @@
   function usarTarea(t) { TAREA = t; MESAS = mesasDe(t); if (ADMIN) ls(K_TAREA_ADMIN, t ? t.id : null); }
 
   function clave(m, t) { t = t || TAREA; return (t ? t.id : "") + "|" + m.mesa; }
-  function firma(m, t) { t = t || TAREA; return JSON.stringify([t ? t.id : "", m.mesa, m.muestras]); }
+  function firma(m, t) { t = t || TAREA; return JSON.stringify([t ? t.id : "", m.mesa, m.muestras, m.tazas]); }
   function buscar(id) { for (var i = 0; i < MESAS.length; i++) if (MESAS[i].mesa === id) return MESAS[i]; return null; }
 
   /* ---------- Cambiar de mesa (o de tarea) sin perder las tazas de cada una ---------- */
@@ -72,6 +74,8 @@
     m.muestras.forEach(function (n, i) { samples[i].desc = n; samples[i].example = false; });
     config = { mesa: m.mesa, count: m.muestras.length, configured: configured, sig: sig, clave: k };
     N_SAMPLES = m.muestras.length;
+    MAX_CUPS = m.tazas;
+    Array.prototype.forEach.call(document.querySelectorAll(".ui-max"), function (e) { e.textContent = m.tazas; });
     ls(K_ACTUAL, k);
     persist();
   }
@@ -98,7 +102,7 @@
     var t = ADMIN ? TAREA : buscarTarea(b.dataset.t); if (!t) return;
     if (!ADMIN) usarTarea(t);
     var m = buscar(b.dataset.mesa); if (!m) return;
-    entrar(m, true); elegir = false; actualizarCambiar(); navigate("inicio");
+    entrar(m, true); elegir = false; actualizarCambiar(); navigate(N_SAMPLES === 1 && !ADMIN ? "muestra-001" : "inicio");
   });
   function pintarLista() {
     var g = ls(K_GUARDADAS) || {};
@@ -199,20 +203,26 @@
     prepararAdmin();
   } else {
     openCfg.hidden = true; openCfg.style.display = "none";
-    if (!sinTarea()) { var m0 = mesaInicial(); if (m0) entrar(m0, true); else elegir = true; }
+    if (!sinTarea()) {
+      var m0 = mesaInicial();
+      if (m0) {
+        entrar(m0, true);
+        var h0 = ""; try { h0 = location.hash; } catch (e) {}
+        if (N_SAMPLES === 1 && !/^#muestra-/.test(h0)) { try { history.replaceState(null, "", "#muestra-001"); } catch (e) {} }
+      } else elegir = true;
+    }
   }
 
   /* ---------- Admin: tareas y mesas ---------- */
   function prepararAdmin() {
     var editando = MESAS.length ? config.mesa : null; // número original de la mesa en edición (null = nueva)
     openCfg.textContent = "Tareas y mesas (admin)";
-    var save = document.getElementById("cfg-save");
-    save.textContent = "Guardar y publicar mesa";
     document.querySelector("#view-config h1").textContent = "Tareas y mesas (admin)";
     document.querySelector("#view-config .brand p").textContent =
       "Crea una tarea, arma sus mesas y actívala. Los catadores solo ven las tareas activas.";
     var form = document.getElementById("cfg-form");
-    var originales = Array.prototype.slice.call(form.children); // tarjetas de mesa del panel original
+    // El formulario original (varias muestras por mesa) se oculta: cada mesa tiene un solo café.
+    Array.prototype.forEach.call(form.children, function (el) { el.hidden = true; el.style.display = "none"; });
 
     /* Tarjeta de tareas */
     var tarjeta = document.createElement("section");
@@ -241,6 +251,34 @@
       '<button type="button" class="danger" id="adm-borrar">Eliminar esta mesa</button></div>';
     tarjeta.after(barra);
 
+    /* Tarjeta con los datos de la mesa: número, café y tazas */
+    var mcard = document.createElement("section");
+    mcard.className = "card";
+    mcard.innerHTML = '<h2 id="m-titulo">Datos de la mesa</h2>' +
+      '<p class="sub">Cada mesa tiene una sola muestra (un café). Define cuántas tazas evalúa cada catador.</p>' +
+      '<div class="cfg-fields">' +
+      '<div class="field"><label for="m-num">Número de mesa</label><input id="m-num" type="text" inputmode="numeric" maxlength="12" placeholder="Ej. 3"><small>Obligatorio.</small></div>' +
+      '<div class="field"><label for="m-cafe">Café de la muestra</label><input id="m-cafe" type="text" maxlength="80" placeholder="Ej. Jaén lavado, lote 33"><small>Origen, productor, lote o código.</small></div>' +
+      '<div class="field"><label for="m-tazas">Número de tazas</label><div class="stepper">' +
+      '<button type="button" id="m-menos" aria-label="Quitar una taza">−</button>' +
+      '<input id="m-tazas" type="number" min="1" max="10" step="1" value="5">' +
+      '<button type="button" id="m-mas" aria-label="Agregar una taza">+</button></div><small>De 1 a 10 tazas.</small></div>' +
+      '</div><div class="cfg-actions"><p class="hint" id="m-hint"></p>' +
+      '<button type="button" class="primary" id="m-guardar">Guardar y publicar mesa</button></div>';
+    barra.after(mcard);
+    var mTazas = document.getElementById("m-tazas");
+    function tazasForm(v) { v = parseInt(v, 10); return isNaN(v) ? 5 : Math.min(10, Math.max(1, v)); }
+    document.getElementById("m-menos").addEventListener("click", function () { mTazas.value = tazasForm(mTazas.value) - 1 || 1; });
+    document.getElementById("m-mas").addEventListener("click", function () { mTazas.value = tazasForm(+mTazas.value + 1); });
+    mTazas.addEventListener("change", function () { mTazas.value = tazasForm(mTazas.value); });
+    function llenarForm(m) {
+      document.getElementById("m-num").value = m ? m.mesa : "";
+      document.getElementById("m-cafe").value = m ? (m.muestras[0] || "") : "";
+      mTazas.value = m ? m.tazas : 5;
+      document.getElementById("m-titulo").textContent = m ? "Datos de la mesa " + m.mesa : "Nueva mesa";
+      document.getElementById("m-hint").textContent = "";
+    }
+
     function pintarTareas() {
       document.getElementById("t-lista").innerHTML = TAREAS.length ? TAREAS.map(function (t) {
         var sel = TAREA && t.id === TAREA.id;
@@ -261,12 +299,12 @@
     }
     function pintarBarra() {
       var hay = !!TAREA;
-      originales.concat([barra]).forEach(function (el) { el.hidden = !hay; el.style.display = hay ? "" : "none"; });
+      [barra, mcard].forEach(function (el) { el.hidden = !hay; el.style.display = hay ? "" : "none"; });
       if (!hay) return;
       document.getElementById("adm-titulo").textContent = "Mesas de la tarea: " + titulo(TAREA);
       document.getElementById("adm-mesas").innerHTML = MESAS.length ? MESAS.map(function (m) {
         var sel = m.mesa === editando;
-        return '<button type="button" data-editar="' + esc2(m.mesa) + '"' + (sel ? ' class="primary" aria-pressed="true"' : "") + '>Mesa ' + esc2(m.mesa) + ' · ' + m.muestras.length + '</button>';
+        return '<button type="button" data-editar="' + esc2(m.mesa) + '"' + (sel ? ' class="primary" aria-pressed="true"' : "") + '>Mesa ' + esc2(m.mesa) + ' · ' + m.tazas + ' tazas</button>';
       }).join("") : '<span class="sub" style="margin:0">Esta tarea aún no tiene mesas. Llena los datos de abajo y pulsa Guardar y publicar mesa.</span>';
       document.getElementById("adm-sub").textContent = editando === null
         ? "Creando una mesa nueva en esta tarea."
@@ -276,14 +314,11 @@
     }
     function pintarTodo() { pintarTareas(); pintarBarra(); pintarCinta(); actualizarCambiar(); }
 
-    function nuevaMesa() {
-      editando = null; salirDeMesa(); openConfig();
-      document.getElementById("cfg-hint").textContent = "";
-    }
+    function nuevaMesa() { editando = null; llenarForm(null); }
     function seleccionarTarea(t) {
       guardarActual(); config.clave = null;
       usarTarea(t);
-      if (MESAS.length) { entrar(MESAS[0], true); editando = MESAS[0].mesa; openConfig(); } else nuevaMesa();
+      if (MESAS.length) { entrar(MESAS[0], true); editando = MESAS[0].mesa; llenarForm(MESAS[0]); } else nuevaMesa();
       pintarTodo();
     }
     function aplicarRespuesta(res) {
@@ -333,9 +368,9 @@
     document.getElementById("adm-mesas").addEventListener("click", function (e) {
       var b = e.target.closest("[data-editar]"); if (!b) return;
       var m = buscar(b.dataset.editar); if (!m) return;
-      entrar(m, true); editando = m.mesa; openConfig(); pintarBarra(); document.getElementById("cfg-hint").textContent = "";
+      entrar(m, true); editando = m.mesa; llenarForm(m); pintarBarra();
     });
-    document.getElementById("adm-nueva").addEventListener("click", function () { nuevaMesa(); pintarBarra(); document.getElementById("cfg-mesa").focus(); });
+    document.getElementById("adm-nueva").addEventListener("click", function () { nuevaMesa(); pintarBarra(); document.getElementById("m-num").focus(); });
     armButton(document.getElementById("adm-borrar"), "Eliminar esta mesa", function () {
       if (editando === null || !TAREA) return;
       var borrada = editando;
@@ -343,28 +378,35 @@
       enviar({ accion: "mesas", id: TAREA.id, mesas: resto }, function (res) {
         var g = ls(K_GUARDADAS) || {}; delete g[TAREA.id + "|" + borrada]; ls(K_GUARDADAS, g);
         aplicarRespuesta(res); config.clave = null;
-        if (MESAS.length) { entrar(MESAS[0], true); editando = MESAS[0].mesa; openConfig(); } else nuevaMesa();
+        if (MESAS.length) { entrar(MESAS[0], true); editando = MESAS[0].mesa; llenarForm(MESAS[0]); } else nuevaMesa();
         pintarTodo();
         aviso("Mesa " + borrada + " eliminada.", true);
       });
     });
 
-    // saveConfig() del panel corre primero y deja config/samples listos; aquí se publica.
-    save.addEventListener("click", function () {
-      if (!TAREA || !document.getElementById("cfg-mesa").value.trim() || !config.configured) return; // faltó el número de mesa
-      var m = norm({ mesa: config.mesa, muestras: samples.slice(0, N_SAMPLES).map(function (s) { return s.desc || ""; }) });
+    document.getElementById("m-guardar").addEventListener("click", function () {
+      if (!TAREA) return;
+      var num = document.getElementById("m-num").value.trim();
+      var hint = document.getElementById("m-hint");
+      if (!num) { hint.textContent = "Escribe el número de mesa."; document.getElementById("m-num").focus(); return; }
+      var m = norm({ mesa: num, muestras: [document.getElementById("m-cafe").value.trim()], tazas: tazasForm(mTazas.value) });
+      mTazas.value = m.tazas;
       var choca = MESAS.some(function (x) { return x.mesa === m.mesa && x.mesa !== editando; });
-      if (choca) { aviso("Ya existe la mesa " + m.mesa + " en esta tarea. Usa otro número o edita esa mesa.", false); navigate("configurar"); return; }
+      if (choca) { aviso("Ya existe la mesa " + m.mesa + " en esta tarea. Usa otro número o edita esa mesa.", false); return; }
       var nueva = MESAS.slice(), i = editando === null ? -1 : nueva.findIndex(function (x) { return x.mesa === editando; });
       if (i >= 0) nueva[i] = m; else nueva.push(m);
       nueva.sort(function (a, b) { return a.mesa.localeCompare(b.mesa, "es", { numeric: true }); });
       enviar({ accion: "mesas", id: TAREA.id, mesas: nueva }, function (res) {
         aplicarRespuesta(res);
-        editando = m.mesa; config.sig = firma(m); config.clave = clave(m); ls(K_ACTUAL, config.clave); persist(); pintarTodo();
+        editando = m.mesa;
+        var guardada = buscar(m.mesa);
+        if (guardada) { entrar(guardada, true); llenarForm(guardada); }
+        pintarTodo();
         aviso("Mesa " + m.mesa + " guardada en " + titulo(TAREA) + (TAREA.activa ? ". Los catadores la ven al recargar." : ". Activa la tarea para que los catadores la vean."), true);
       });
     });
 
+    if (editando !== null && buscar(editando)) llenarForm(buscar(editando)); else nuevaMesa();
     pintarTodo();
   }
 
