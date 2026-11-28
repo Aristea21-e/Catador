@@ -6,8 +6,9 @@
    - Las tazas de la mesa solo se marcan: Uniforme, No uniforme (−2) o
      Defectuosa (−4).
    - Descriptores con ícono: fragancia → enzimáticos, aroma →
-     caramelizados, sabor → destilación seca (hasta 5 cada uno), tipo de
-     acidez (uno) y cuerpo (hasta 2).
+     caramelizados, sabor → destilación seca (hasta 5 cada uno), post
+     gusto → sabores básicos (hasta 2), tipo de acidez (uno) y cuerpo
+     (hasta 2).
    - Internamente se generan las tazas con las mismas notas, así el
      cálculo original del puntaje no cambia.
    ===================================================================== */
@@ -26,6 +27,7 @@
       ["Complejo", [["Malta", "🌾"], ["Pimienta", "🧂"], ["Grosella negra", "🫐"]]],
       ["Básico", [["Cedro", "🌲"], ["Café tostado", "☕"], ["Tabaco", "🍂"]]]] }
   ];
+  var BASICOS = [["Salado", "🧂"], ["Amargo", "☕"], ["Ácido", "🍋"], ["Umami", "🍄"], ["Dulce", "🍭"]];
   var ACIDEZ = [["Neutra", "⚪"], ["Leve", "🍃"], ["Suave", "☁️"], ["Melosa", "🍯"], ["Jugosa", "🍊"], ["Vinosa", "🍷"], ["Brillante", "✨"], ["Acre", "⚠️", 1], ["Agrio", "😖", 1]];
   var CUERPO = [["Acuoso", "💧"], ["Liviano", "🪶"], ["Suave", "☁️"], ["Terso", "🫧"], ["Sedoso", "🎀"], ["Cremoso", "🥛"], ["Oleoso", "🫒"], ["Untuoso", "🧈"],
                 ["Astringente", "🍵", 1], ["Áspero", "🪨", 1], ["Arenoso", "🏖️", 1], ["Grumoso", "🥣", 1]];
@@ -34,12 +36,14 @@
     0: { k: "fr", titulo: "Fragancia · Enzimáticos", max: 5, tipo: "familia", fam: 0 },
     1: { k: "ar", titulo: "Aroma · Caramelizados", max: 5, tipo: "familia", fam: 1 },
     2: { k: "sa", titulo: "Sabor · Destilación seca", max: 5, tipo: "familia", fam: 2 },
+    3: { k: "pg", titulo: "Post gusto · Sabores básicos", max: 2, tipo: "lista", lista: BASICOS },
     4: { k: "ac", titulo: "Tipo de acidez", max: 1, tipo: "lista", lista: ACIDEZ },
     6: { k: "bo", titulo: "Cuerpo", max: 2, tipo: "lista", lista: CUERPO }
   };
   var ICONO = {}, FAMILIA = {};
   AROMAS.forEach(function (g, f) { g.niveles.forEach(function (n) { n[1].forEach(function (d) { ICONO[d[0]] = d[1]; FAMILIA[d[0]] = f; }); }); });
   ACIDEZ.concat(CUERPO).forEach(function (d) { ICONO[d[0]] = d[1]; });
+  BASICOS.forEach(function (d) { ICONO[d[0]] = d[1]; });
   window.CVA_ICONO = ICONO;
 
   function e2(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -58,7 +62,7 @@
     var n = MAX_CUPS;
     while (s.ev.tz.length < n) s.ev.tz.push(0);
     s.ev.tz.length = n;
-    ["fr", "ar", "sa", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
+    ["fr", "ar", "sa", "pg", "ac", "bo"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
     return s.ev;
   }
   function completa(e) { return e.r.every(function (v) { return v >= 1 && v <= 9; }); }
@@ -212,6 +216,6 @@
   if (!document.getElementById("view-detail").hidden) openDetail();
   window.cvaEvTexto = function (s) { // para exportar a Excel
     var e = ev(s);
-    return { fr: e.d.fr.join(", "), ar: e.d.ar.join(", "), sa: e.d.sa.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
+    return { fr: e.d.fr.join(", "), ar: e.d.ar.join(", "), sa: e.d.sa.join(", "), pg: e.d.pg.join(", "), ac: e.d.ac.join(", "), bo: e.d.bo.join(", ") };
   };
 })(window.CVA_ADMIN);

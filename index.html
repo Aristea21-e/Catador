@@ -378,7 +378,7 @@ const CRITERIA = [
   {id:"fragrance", es:"Fragancia", ab:"Fr", sh:"Frag."},
   {id:"aroma", es:"Aroma", ab:"Ar", sh:"Aroma"},
   {id:"flavor", es:"Sabor", ab:"Sa", sh:"Sabor"},
-  {id:"aftertaste", es:"Retrogusto", ab:"Re", sh:"Retro."},
+  {id:"aftertaste", es:"Post gusto", ab:"Pg", sh:"Post g."},
   {id:"acidity", es:"Acidez", ab:"Ac", sh:"Acidez"},
   {id:"sweetness", es:"Dulzor", ab:"Du", sh:"Dulzor"},
   {id:"mouthfeel", es:"Sensación en boca", ab:"Bo", sh:"Boca"},
@@ -519,11 +519,11 @@ document.getElementById("copy-all").addEventListener("click", async ()=>{
   const msg = document.getElementById("copy-msg");
   const samples = vis();
   const tarea = (document.querySelector("#tarea-cinta .pill")||{}).textContent || "";
-  const lines = [["Tarea","Mesa","Muestra","Café",...CRITERIA.map(c=>c.es),"Tazas","No uniformes","Defectuosas","Puntaje","Fragancia (enzimáticos)","Aroma (caramelizados)","Sabor (destilación seca)","Acidez","Cuerpo"].join("\t")];
+  const lines = [["Tarea","Mesa","Muestra","Café",...CRITERIA.map(c=>c.es),"Tazas","No uniformes","Defectuosas","Puntaje","Fragancia (enzimáticos)","Aroma (caramelizados)","Sabor (destilación seca)","Post gusto (sabores básicos)","Acidez","Cuerpo"].join("\t")];
   samples.forEach(s=>{
     const r = result(s); if (!r) return;
-    const d = window.cvaEvTexto ? window.cvaEvTexto(s) : {fr:"",ar:"",sa:"",ac:"",bo:""};
-    lines.push([tarea, config.mesa, s.code, s.desc, ...r.r.map(v=>+v.toFixed(2)), s.cups.length, r.u, r.d, r.score, d.fr, d.ar, d.sa, d.ac, d.bo].join("\t"));
+    const d = window.cvaEvTexto ? window.cvaEvTexto(s) : {fr:"",ar:"",sa:"",pg:"",ac:"",bo:""};
+    lines.push([tarea, config.mesa, s.code, s.desc, ...r.r.map(v=>+v.toFixed(2)), s.cups.length, r.u, r.d, r.score, d.fr, d.ar, d.sa, d.pg, d.ac, d.bo].join("\t"));
   });
   try { await navigator.clipboard.writeText(lines.join("\n")); msg.textContent = `Copiada ${lines.length-1} fila(s) con el resultado y los descriptores. Pégalas en Excel o Google Sheets.`; }
   catch(err){ msg.textContent = "El navegador no permitió copiar. Selecciona la tabla y cópiala manualmente."; }
@@ -753,7 +753,7 @@ route();
 </script>
 <script src="mesa.php?v=8"></script>
 <script src="config.js?v=8"></script>
-<script src="evaluacion.js?v=9"></script>
+<script src="evaluacion.js?v=10"></script>
 <script src="ui.js?v=8"></script>
 </body>
 </html>
