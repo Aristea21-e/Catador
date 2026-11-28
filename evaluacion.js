@@ -172,7 +172,7 @@
 
   function escala() { return window.cvaEscala ? window.cvaEscala() : 9; }
   function a9(v, max) { return max === 9 ? v : 1 + (v - 1) * 8 / (max - 1); } // nota equivalente en 1–9
-  // Descriptive Form (1–15): color continuo de amarillo (bajo) a ámbar y rojo (alto), sin cortes por rangos
+  // Descriptive Form (1–15): la barra va de amarillo (bajo) a ámbar y rojo (alto), sin cortes por rangos
   function tono(n) { return Math.round(52 - (n - 1) / 14 * 52); } // matiz HSL: 52 amarillo → 0 rojo
   function color(n, luz) { return "hsl(" + tono(n) + ", 92%, " + (luz || 50) + "%)"; }
   function termometro(i, v) {
@@ -183,10 +183,8 @@
       '<span class="termo-tubo"><span class="termo-tapa" style="left:' + pct + '%"></span>' +
       (v ? '<span class="termo-marca" style="left:' + pct + '%' + (c15 ? ";border-color:" + color(v, 42) : "") + '"></span>' : "") + '</span></div>' +
       '<div class="termo-nums n' + max + '">' + nums.map(function (n) {
-        var sel = n === v, st = "";
-        if (c15) st = sel ? ' style="background:' + color(n) + ';border-color:' + color(n, 42) + ';color:' + (n <= 6 ? "#3b2f00" : "#fff") + '"'
-                          : ' style="color:' + color(n, 36) + '"';
-        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel" aria-pressed="true"' : "") + st + '>' + n + '</button>';
+        var sel = n === v; // el color va solo en la barra
+        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel" aria-pressed="true"' : "") + '>' + n + '</button>';
       }).join("") + '</div>' +
       '<div class="termo-escala"><span>Bajo</span><span>Medio</span><span>Alto</span></div>';
   }
@@ -257,7 +255,7 @@
       (escala() === 15 ? tueste(e) : "");
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
-      html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '"' + (v && escala() === 15 ? ' style="background:' + color(v) + ';color:' + (v <= 6 ? "#3b2f00" : "#fff") + '"' : "") + '>' + (v || "—") + '</b></div>' + termometro(i, v) + '</div>';
+      html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v || "—") + '</b></div>' + termometro(i, v) + '</div>';
       if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
       if (escala() === 15 && EXTRA15[i]) html += grupo(EXTRA15[i], e);
     });
