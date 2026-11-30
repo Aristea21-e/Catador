@@ -33,7 +33,11 @@
       ["Complejo", [["Cereal", "🌾", OP_CEREAL], ["Pimienta", "🧂"], ["Grosella negra", "🫐"]]],
       ["Básico", [["Cedro", "🌲"], ["Café tostado", "☕"], ["Tabaco", "🍂"], ["Maderado", "✏️", null, "lápiz tajado"]]]] }
   ];
-  var BASICOS = [["Salado", "🧂"], ["Amargo", "☕"], ["Ácido", "🍋"], ["Umami", "🍄"], ["Dulce", "🍭"]];
+  // Dulce despliega las mismas opciones que en la rueda de sabores
+  var OP_DULCE = [
+    ["Azúcar morena", [["Melaza", "🫙"], ["Jarabe de maple", "🍁"], ["Caramelo", "🍮"], ["Miel", "🍯"], ["Panela", "🟫"], ["Azúcar morena", "🍮"]]],
+    ["Otros dulces", [["Vainilla", "🍦"], ["Vainillina", "🍨"], ["Dulce general", "🍭"], ["Aromas dulces", "🍬"], ["Toffee", "🍬"], ["Mantequilla", "🧈"]]]];
+  var BASICOS = [["Salado", "🧂"], ["Amargo", "☕"], ["Ácido", "🍋"], ["Umami", "🍄"], ["Dulce", "🍭", OP_DULCE]];
   /* Acidez y cuerpo: una sola lista cada uno (lo de la hoja 1–15 ya va dentro, sin conceptos repetidos).
      Formato: [nombre, ícono, opciones que se despliegan, nota] */
   var ACIDEZ = { pos: [
@@ -53,7 +57,7 @@
     0: { k: "fr", titulo: "Fragancia · Enzimáticos", max: 5, tipo: "familia", fam: 0 },
     1: { k: "ar", titulo: "Aroma · Caramelizados", max: 5, tipo: "familia", fam: 1 },
     2: { k: "sa", titulo: "Sabor · Destilación seca", max: 5, tipo: "familia", fam: 2 },
-    3: { k: "pg", titulo: "Post gusto · Sabores básicos", max: 2, tipo: "lista", lista: BASICOS },
+    3: { k: "pg", titulo: "Post gusto · Sabores básicos", max: 2, tipo: "cva", lista: BASICOS, soloBase: true }, // el máximo cuenta solo los sabores básicos
     4: { k: "ac", titulo: "Tipo de acidez", max: 2, tipo: "posneg", lista: ACIDEZ },
     6: { k: "bo", titulo: "Cuerpo y sensación en boca", max: 3, tipo: "posneg", lista: CUERPO }
   };
@@ -75,9 +79,7 @@
       ["Cacao", [["Chocolate", "🍫"], ["Chocolate oscuro", "🍫"], ["Chocolate con leche", "🍫"], ["Cacao en polvo", "🟫"]]]]],
     ["Especiado", "🌶️", [
       ["Especiado", [["Picante", "🌶️"], ["Pimienta", "🧂"], ["Anís", "⭐"], ["Nuez moscada", "🌰"], ["Canela", "🪵"], ["Clavo de olor", "🫙"], ["Jengibre", "🫚"], ["Cardamomo", "🌿"]]]]],
-    ["Dulce", "🍬", [
-      ["Azúcar morena", [["Melaza", "🫙"], ["Jarabe de maple", "🍁"], ["Caramelo", "🍮"], ["Miel", "🍯"], ["Panela", "🟫"], ["Azúcar morena", "🍮"]]],
-      ["Otros dulces", [["Vainilla", "🍦"], ["Vainillina", "🍨"], ["Dulce general", "🍭"], ["Aromas dulces", "🍬"], ["Toffee", "🍬"], ["Mantequilla", "🧈"]]]]],
+    ["Dulce", "🍬", OP_DULCE],
     ["Otros", "🗂️", [
       ["Papel/humedad", [["Rancio", "🥫"], ["Cartón", "📦"], ["Papel", "📄"], ["Madera", "🪵"], ["Moho/humedad", "🍄"], ["Polvo húmedo", "🌧️"], ["Terroso", "🟤"], ["Animal", "🐾"], ["Carnoso", "🥩"], ["Fenólico", "⚗️"]], 1],
       ["Químico", [["Amargo", "☕"], ["Salado", "🧂"], ["Medicinal", "💊"], ["Petróleo", "🛢️"], ["Zorrillo", "🦨"], ["Caucho", "🛞"]], 1]]]
@@ -318,9 +320,15 @@
         }).join("") + '</div>';
     }).join("") + '</div>';
   }
+  // Cuántos cuentan para el máximo (en post gusto solo los sabores básicos, no las opciones de Dulce)
+  function cuentan(G, lista) {
+    if (!G.soloBase) return lista.length;
+    var base = G.lista.map(function (d) { return d[0]; });
+    return lista.filter(function (x) { return base.indexOf(x) >= 0; }).length;
+  }
   function grupo(G, e) {
-    var elegidos = e.d[G.k];
-    var cuenta = G.max === 1 ? "Elige uno" : "Hasta " + G.max + " · " + elegidos.length + " elegido" + (elegidos.length === 1 ? "" : "s");
+    var elegidos = e.d[G.k], n = cuentan(G, elegidos);
+    var cuenta = G.max === 1 ? "Elige uno" : "Hasta " + G.max + " · " + n + " elegido" + (n === 1 ? "" : "s");
     var html = '<details class="desc-grupo"' + (elegidos.length ? "" : "") + '><summary><span class="desc-tit">' + e2(G.titulo) + '</span>' +
       '<span class="desc-cuenta">' + cuenta + '</span>' +
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
@@ -406,7 +414,7 @@
     if (b.dataset.tueste) { e.d.tu = e.d.tu[0] === b.dataset.tueste ? [] : [b.dataset.tueste]; guardar(); return; }
     if (b.dataset.taza !== undefined) { var k = +b.dataset.taza, est = +b.dataset.est; if (e.tz[k] !== est) { e.tz[k] = est; guardar(); } return; }
     if (b.dataset.d) {
-      var lista = e.d[b.dataset.k], max = grupoPorK(b.dataset.k).max;
+      var G = grupoPorK(b.dataset.k), lista = e.d[b.dataset.k], max = G.max;
       var pos = lista.indexOf(b.dataset.d);
       if (pos >= 0) {
         lista.splice(pos, 1);
@@ -414,7 +422,8 @@
         (mapa[b.dataset.d] || []).forEach(function (h) { var j = lista.indexOf(h); if (j >= 0) lista.splice(j, 1); }); // al quitar el atributo se quitan sus opciones
       }
       else if (max === 1) { lista.length = 0; lista.push(b.dataset.d); }
-      else if (lista.length < max) lista.push(b.dataset.d);
+      else if (G.soloBase && G.lista.every(function (d) { return d[0] !== b.dataset.d; })) lista.push(b.dataset.d); // opción de Dulce: no cuenta
+      else if (cuentan(G, lista) < max) lista.push(b.dataset.d);
       else { aviso2("Puedes elegir hasta " + max + ". Quita uno para cambiarlo."); return; }
       guardar();
     }
