@@ -354,8 +354,8 @@
   /* ---------- Admin: tareas y mesas ---------- */
   function prepararAdmin() {
     var editando = MESAS.length ? config.mesa : null; // número original de la mesa en edición (null = nueva)
-    openCfg.textContent = "Tareas y mesas (admin)";
-    document.querySelector("#view-config h1").textContent = "Tareas y mesas (admin)";
+    openCfg.textContent = "Creación de tareas (admin)";
+    document.querySelector("#view-config h1").textContent = "Creación de tareas (admin)";
     document.querySelector("#view-config .brand p").textContent =
       "Crea una tarea, arma sus mesas y actívala. Los catadores solo ven las tareas activas.";
     var form = document.getElementById("cfg-form");
