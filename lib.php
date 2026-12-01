@@ -149,3 +149,15 @@ function cva_sin_cache() {
     header('Cache-Control: no-store, no-cache, must-revalidate');
     header('Pragma: no-cache');
 }
+
+// Comentario según el rango de puntaje
+function cva_calidad($p)
+{
+    if ($p === null) return '';
+    $p = (float) $p;
+    if ($p >= 90) return 'Café extraordinario';
+    if ($p >= 87) return 'Café muy complejo';
+    if ($p >= 84) return 'Café complejo';
+    if ($p >= 80) return 'Café básico';
+    return 'Café comercial';
+}

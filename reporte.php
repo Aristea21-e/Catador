@@ -260,7 +260,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
 
   <h2>Análisis sensorial - <?= h($titulo) ?> - <?= h(date('Y-m-d H:i', strtotime($ultima))) ?></h2>
   <table class="res">
-    <tr><td>Promedio</td><td class="n"><?= $nc ? num($p) : '0' ?></td><td>Mín (Valor entre el promedio y el puntaje menor)</td><td class="n"><?= $nc ? num(min($puntajes) - $p) : '-0' ?></td></tr>
+    <tr><td>Promedio</td><td class="n"><?= $nc ? num($p) . ' · ' . h(cva_calidad($p)) : '0' ?></td><td>Mín (Valor entre el promedio y el puntaje menor)</td><td class="n"><?= $nc ? num(min($puntajes) - $p) : '-0' ?></td></tr>
     <tr><td>Máx (Valor entre el promedio y el puntaje mayor)</td><td class="n"><?= $nc ? num(max($puntajes) - $p) : '0' ?></td><td>Número de cataciones tenidas en cuenta para los resultados finales</td><td class="n"><?= $nc ?></td></tr>
   </table>
   <table class="crit">
@@ -297,7 +297,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
     <?php foreach ($x['ev'] as $e): ?>
     <tr><td class="izq"><?= h($e['nombre']) ?></td><?php foreach ($e['r'] as $v) echo '<td>' . ($v === null ? '—' : ($v == floor($v) ? (int) $v : num($v))) . '</td>'; ?>
       <td><?= (int) $e['no_uniformes'] ?></td><td><?= (int) $e['defectuosas'] ?></td>
-      <td><b><?= $e['puntaje'] === null ? 'Incompleta' : num($e['puntaje']) ?></b></td><td class="izq" style="padding-left:10px"><?= h(date('Y-m-d H:i', strtotime($e['actualizado']))) ?></td></tr>
+      <td><b><?= $e['puntaje'] === null ? 'Incompleta' : num($e['puntaje']) ?></b><br><small><?= h(cva_calidad($e['puntaje'])) ?></small></td><td class="izq" style="padding-left:10px"><?= h(date('Y-m-d H:i', strtotime($e['actualizado']))) ?></td></tr>
     <?php endforeach; ?>
   </table>
   <?php if (count($x['ev']) > $nc): ?><p class="ley">Las cataciones incompletas no se cuentan en el promedio.</p><?php endif; ?>
