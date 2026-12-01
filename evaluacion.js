@@ -173,12 +173,12 @@
   var HOJA_BOCA = [["Áspero", "🪨", null, "arenoso, rugoso, raspaso"], ["Aceitoso", "🫒", null, "untuoso, cremoso"],
                    ["Suave", "🎀", null, "aterciopelado, sedoso, almibarado"], ["Metálico", "🔩"], ["Deja seca la boca", "🍵", null, "astringente"]];
   var HOJA = { // índice del criterio -> grupos que van debajo de él
-    0: [{ k: "fr", titulo: "Fragancia · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB }],
-    1: [{ k: "ar", titulo: "Aroma · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB }],
-    2: [{ k: "sa", titulo: "Sabor · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB }],
-    3: [{ k: "pg", titulo: "Post gusto · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB },
+    0: [{ k: "fr", titulo: "Fragancia · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB }],
+    1: [{ k: "ar", titulo: "Aroma · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB }],
+    2: [{ k: "sa", titulo: "Sabor · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB }],
+    3: [{ k: "pg", titulo: "Post gusto · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB },
         { k: "gp", titulo: "Gustos predominantes", max: 2, tipo: "cva", lista: HOJA_GUSTOS }],
-    6: [{ k: "bo", titulo: "Sensación en boca · Descriptores", max: 0, tipo: "cva", lista: HOJA_BOCA }]
+    6: [{ k: "bo", titulo: "Sensación en boca · Descriptores", max: 5, tipo: "cva", lista: HOJA_BOCA }]
   };
   var HIJOS_HOJA = {};
   HOJA_ATRIB.forEach(function (d) { if (d[2]) HIJOS_HOJA[d[0]] = d[2].map(function (h) { return h[0]; }); });

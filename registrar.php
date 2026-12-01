@@ -47,7 +47,8 @@ $desc = [];
 foreach (['tu', 'fr', 'ar', 'sa', 'pg', 'ac', 'bo', 'fx', 'fc', 'sc', 'ax', 'mc', 'gp'] as $k) {
     $lista = is_array($ev['d'][$k] ?? null) ? $ev['d'][$k] : [];
     // la hoja del formato 1–15 permite marcar todos los que apliquen; gustos predominantes, 2
-    $desc[$k] = array_values(array_slice(array_unique(array_map(function ($x) { return mb_substr((string) $x, 0, 40); }, $lista)), 0, $k === 'gp' ? 2 : 25));
+    $tope = $k === 'gp' ? 2 : ((cva_escala($tarea) === 15 && in_array($k, ['fr', 'ar', 'sa', 'pg', 'bo'], true)) ? 5 : 25); // 1–15: hasta 5 descriptores
+    $desc[$k] = array_values(array_slice(array_unique(array_map(function ($x) { return mb_substr((string) $x, 0, 40); }, $lista)), 0, $tope));
 }
 // Notas por criterio (formato 1–15): hasta 10 palabras cada una
 $nc = [];
