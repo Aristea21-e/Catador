@@ -48,6 +48,7 @@ foreach (['tu', 'fr', 'ar', 'sa', 'pg', 'ac', 'bo', 'fx', 'fc', 'sc', 'ax', 'mc'
     $lista = is_array($ev['d'][$k] ?? null) ? $ev['d'][$k] : [];
     // la hoja del formato 1–15 permite marcar todos los que apliquen; gustos predominantes, 2
     $tope = $k === 'gp' ? 2 : ((cva_escala($tarea) === 15 && in_array($k, ['fr', 'ar', 'sa', 'pg', 'bo'], true)) ? 10 : 25); // 1–15: hasta 5 principales + una opción por línea
+    if ($k === 'pg' && cva_escala($tarea) === 15) $lista = []; // 1–15: Post gusto solo con gustos predominantes
     $desc[$k] = array_values(array_slice(array_unique(array_map(function ($x) { return mb_substr((string) $x, 0, 40); }, $lista)), 0, $tope));
 }
 // Notas por criterio (formato 1–15): hasta 10 palabras cada una

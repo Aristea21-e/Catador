@@ -176,8 +176,7 @@
     0: [{ k: "fr", titulo: "Fragancia · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true }],
     1: [{ k: "ar", titulo: "Aroma · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true }],
     2: [{ k: "sa", titulo: "Sabor · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true }],
-    3: [{ k: "pg", titulo: "Post gusto · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true },
-        { k: "gp", titulo: "Gustos predominantes", max: 2, tipo: "cva", lista: HOJA_GUSTOS }],
+    3: [{ k: "gp", titulo: "Gustos predominantes", max: 2, tipo: "cva", lista: HOJA_GUSTOS }],
     6: [{ k: "bo", titulo: "Sensación en boca · Descriptores", max: 5, tipo: "cva", lista: HOJA_BOCA }]
   };
   var HIJOS_HOJA = {};
@@ -231,6 +230,7 @@
     s.ev.tz.length = n;
     if (!Array.isArray(s.ev.nc)) s.ev.nc = ["", "", "", "", "", "", "", ""];
     ["tu", "fr", "ar", "sa", "pg", "ac", "bo", "fx", "fc", "sc", "ax", "mc", "gp"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
+    if (escala() === 15) s.ev.d.pg = []; // 1–15: Post gusto solo lleva gustos predominantes
     return s.ev;
   }
   function completa(e) { var max = escala(); return e.r.every(function (v) { return v >= 1 && v <= max; }); }
