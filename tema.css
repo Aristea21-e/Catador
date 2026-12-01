@@ -467,3 +467,6 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
 .termo-nums.n15 button { min-height: 34px; font-size: 13px; border-radius: 6px; padding: 0; }
 @media (min-width: 700px) { .termo-nums.n15 button { min-height: 38px; font-size: 15px; } }
 .termo.t15 .termo-bulbo.on { box-shadow: 0 0 0 1.5px #e7c06a; }
+.ev-quien { flex-wrap: wrap; }
+.ev-quien-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.ev-link.armed { background: var(--cherry); border-color: var(--cherry); color: #fff; }

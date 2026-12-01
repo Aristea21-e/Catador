@@ -357,7 +357,9 @@
       ? '<div class="ev-nombre"><label for="ev-nom">Nombre del evaluador</label><p class="sub">Así queda registrada la evaluación en los resultados y el reporte.</p>' +
         '<div class="ev-nombre-fila"><input id="ev-nom" type="text" maxlength="60" autocomplete="name" placeholder="Ej. Ana Torres" value="' + e2(yo.nombre || "") + '">' +
         '<button type="button" class="primary" id="ev-nom-ok">Guardar</button></div></div>'
-      : '<div class="ev-quien"><span>Evaluador: <b>' + e2(yo.nombre) + '</b></span><button type="button" class="ev-link" id="ev-nom-cambiar">Cambiar</button></div>';
+      : '<div class="ev-quien"><span>Evaluador: <b>' + e2(yo.nombre) + '</b></span><span class="ev-quien-btns">' +
+        '<button type="button" class="ev-link" id="ev-nom-cambiar">Editar nombre</button>' +
+        '<button type="button" class="ev-link" id="ev-otra">Soy otra persona</button></span></div>';
     var html = quien + '<h2>Evaluación de la muestra</h2>' +
       '<p class="sub">Califica una sola vez el café de esta muestra. ' + (escala() === 15
         ? 'Descriptive Form: 1 bajo · 8 medio · 15 alto.'
@@ -408,6 +410,12 @@
   tarjeta.addEventListener("click", function (evn) {
     var b = evn.target.closest("button"); if (!b) return;
     if (b.id === "ev-nom-ok") { guardarNombre(); return; }
+    if (b.id === "ev-otra") {
+      if (b.classList.contains("armed")) { otraPersona(); return; }
+      b.classList.add("armed"); b.textContent = "Toca otra vez: se vacía este celular";
+      setTimeout(function () { b.classList.remove("armed"); b.textContent = "Soy otra persona"; }, 4000);
+      return;
+    }
     if (b.id === "ev-nom-cambiar") { editarNombre = true; pintar(); var i = document.getElementById("ev-nom"); if (i) i.focus(); return; }
     var e = ev(S());
     if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
@@ -458,6 +466,19 @@
     else return;
     var nuevo = tarjeta.querySelector('.termo[data-i="' + i + '"]'); if (nuevo) nuevo.focus();
   });
+  /* Otra persona usará este celular: empieza vacía, con un código de catador nuevo.
+     Lo que la persona anterior ya guardó en el servidor se conserva para el admin. */
+  function otraPersona() {
+    if (Object.keys(pendientes).length) {
+      enviarPendientes();
+      aviso2("Aún se están guardando tus evaluaciones. Espera a ver «Guardado en el servidor» y vuelve a intentarlo.");
+      return;
+    }
+    ["cva-catador", "cva-pendientes", "cva-mesas-guardadas", "cva-mesa-actual", STORE].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    location.href = location.pathname; // vuelve a la lista de tareas, sin nada registrado
+  }
   function guardarNombre() {
     var v = (document.getElementById("ev-nom") || {}).value || "";
     v = v.trim().slice(0, 60);
