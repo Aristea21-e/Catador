@@ -480,3 +480,6 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
 .nc-cont.lleno { color: var(--cherry); }
 .desc-chip .desc-nom { hyphens: auto; -webkit-hyphens: auto; }
 .desc-chip.hijo .desc-nom { font-size: 12px; }
+.desc-subpanel.falta { box-shadow: inset 0 0 0 2px var(--cherry); background: #fff4f3; }
+.desc-subpanel.falta .desc-nivel { color: var(--cherry); }
+.desc-chip:not(.hijo) .desc-nom { hyphens: manual; -webkit-hyphens: manual; }

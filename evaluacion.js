@@ -173,16 +173,35 @@
   var HOJA_BOCA = [["Áspero", "🪨", null, "arenoso, rugoso, raspaso"], ["Aceitoso", "🫒", null, "untuoso, cremoso"],
                    ["Suave", "🎀", null, "aterciopelado, sedoso, almibarado"], ["Metálico", "🔩"], ["Deja seca la boca", "🍵", null, "astringente"]];
   var HOJA = { // índice del criterio -> grupos que van debajo de él
-    0: [{ k: "fr", titulo: "Fragancia · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB }],
-    1: [{ k: "ar", titulo: "Aroma · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB }],
-    2: [{ k: "sa", titulo: "Sabor · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB }],
-    3: [{ k: "pg", titulo: "Post gusto · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB },
+    0: [{ k: "fr", titulo: "Fragancia · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true }],
+    1: [{ k: "ar", titulo: "Aroma · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true }],
+    2: [{ k: "sa", titulo: "Sabor · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true }],
+    3: [{ k: "pg", titulo: "Post gusto · Descriptores", max: 5, tipo: "cva", lista: HOJA_ATRIB, hoja: true },
         { k: "gp", titulo: "Gustos predominantes", max: 2, tipo: "cva", lista: HOJA_GUSTOS }],
     6: [{ k: "bo", titulo: "Sensación en boca · Descriptores", max: 5, tipo: "cva", lista: HOJA_BOCA }]
   };
   var HIJOS_HOJA = {};
   HOJA_ATRIB.forEach(function (d) { if (d[2]) HIJOS_HOJA[d[0]] = d[2].map(function (h) { return h[0]; }); });
   HOJA_ATRIB.concat(HOJA_GUSTOS, HOJA_BOCA).forEach(function (d) { (d[2] || []).forEach(function (h) { if (!ICONO[h[0]]) ICONO[h[0]] = h[1]; }); if (!ICONO[d[0]]) ICONO[d[0]] = d[1]; });
+  // Opción -> su principal (en la hoja, cada línea: principal y, si tiene, sus opciones)
+  var PADRE_HOJA = {};
+  Object.keys(HIJOS_HOJA).forEach(function (p) { HIJOS_HOJA[p].forEach(function (h) { PADRE_HOJA[h] = p; }); });
+  // Principales con opciones que aún no tienen su opción elegida: [["Afrutado", "Fragancia"], …]
+  function faltanOpciones(e) {
+    var out = [];
+    if (escala() !== 15) return out;
+    Object.keys(HOJA).forEach(function (i) {
+      HOJA[i].forEach(function (G) {
+        if (!G.hoja) return;
+        var L = e.d[G.k] || [];
+        L.forEach(function (x) {
+          var hs = HIJOS_HOJA[x];
+          if (hs && !hs.some(function (h) { return L.indexOf(h) >= 0; })) out.push([x, CRITERIA[+i].es]);
+        });
+      });
+    });
+    return out;
+  }
   var MAX_PALABRAS = 10; // notas por criterio
   function palabras(t) { return String(t || "").trim().split(/\s+/).filter(Boolean); }
 
@@ -341,14 +360,17 @@
       }).join("") + '</div></div>';
   }
   // Fila de descriptores; los que tienen opciones las despliegan debajo al elegirlos
-  function chipsConOpciones(lista, elegidos, k, neg) {
+  function chipsConOpciones(lista, elegidos, k, neg, unica) {
     return '<div class="desc-chips">' + lista.map(function (d) {
       var hijos = opcionesDe(d), on = elegidos.indexOf(d[0]) >= 0;
       var abierto = hijos.length && (on || hijos.some(function (h) { return elegidos.indexOf(h[0]) >= 0; }));
       var c = chip(d[0], d[1], on, !!neg, k, hijos.length ? (abierto ? "Opciones abajo ▾" : "Toca para ver opciones") : d[3]);
       if (!abierto) return c;
       var secs = seccionesDe(d), varias = secs.length > 1 || (secs[0] && secs[0][0] && secs[0][0] !== d[0]);
-      return c + '<div class="desc-subpanel"><p class="desc-nivel">' + e2(d[0]) + ': elige las que apliquen</p>' +
+      var conOpcion = hijos.some(function (h) { return elegidos.indexOf(h[0]) >= 0; });
+      var titulo = unica ? (conOpcion ? e2(d[0]) + ": opción elegida (toca otra para cambiarla)" : e2(d[0]) + ": elige una opción (obligatorio)")
+                         : e2(d[0]) + ": elige las que apliquen";
+      return c + '<div class="desc-subpanel' + (unica && !conOpcion ? " falta" : "") + '"><p class="desc-nivel">' + titulo + '</p>' +
         secs.map(function (sc) {
           return (varias && sc[0] ? '<p class="desc-sec">' + e2(sc[0]) + '</p>' : '') + '<div class="desc-chips">' +
             sc[1].map(function (h) { return chip(h[0], h[1], elegidos.indexOf(h[0]) >= 0, !!(sc[2] || neg), k, null, true); }).join("") + '</div>';
@@ -357,19 +379,20 @@
   }
   // Cuántos cuentan para el máximo (en post gusto solo los sabores básicos, no las opciones de Dulce)
   function cuentan(G, lista) {
+    if (G.hoja) { var princ = G.lista.map(function (d) { return d[0]; }); return lista.filter(function (x) { return princ.indexOf(x) >= 0; }).length; }
     if (!G.soloBase) return lista.length;
     var base = G.lista.map(function (d) { return d[0]; });
     return lista.filter(function (x) { return base.indexOf(x) >= 0; }).length;
   }
   function grupo(G, e) {
     var elegidos = e.d[G.k], n = cuentan(G, elegidos);
-    var cuenta = G.max === 1 ? "Elige uno" : G.max === 0 ? "Marca los que apliquen · " + n + " marcado" + (n === 1 ? "" : "s")
+    var cuenta = G.hoja ? "Hasta " + G.max + " principales · " + n + " elegido" + (n === 1 ? "" : "s") : G.max === 1 ? "Elige uno" : G.max === 0 ? "Marca los que apliquen · " + n + " marcado" + (n === 1 ? "" : "s")
       : "Hasta " + G.max + " · " + n + " elegido" + (n === 1 ? "" : "s");
     var html = '<details class="desc-grupo"' + (elegidos.length ? "" : "") + '><summary><span class="desc-tit">' + e2(G.titulo) + '</span>' +
       '<span class="desc-cuenta">' + cuenta + '</span>' +
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
     if (G.tipo === "cva") { // como en la hoja: al tocar un atributo con opciones, se despliegan debajo
-      html += chipsConOpciones(G.lista, elegidos, G.k);
+      html += chipsConOpciones(G.lista, elegidos, G.k, false, !!G.hoja);
     } else if (G.tipo === "familia" || G.tipo === "fusion") {
       (G.niveles || AROMAS[G.fam].niveles).forEach(function (n) {
         html += '<p class="desc-nivel">' + e2(n[0]) + '</p>' +
@@ -401,6 +424,10 @@
         ? 'Descriptive Form: 1 bajo · 8 medio · 15 alto.'
         : '1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.') + '</p>' +
       '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(estado.txt) + '</p>' +
+      (function () {
+        var fo = faltanOpciones(e);
+        return fo.length ? '<p class="ev-falta">Falta elegir la opción de: ' + fo.map(function (x) { return e2(x[0]) + " (" + e2(x[1].toLowerCase()) + ")"; }).join(", ") + '.</p>' : "";
+      })() +
       '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>' +
       (escala() === 15 ? tueste(e) : "");
     CRITERIA.forEach(function (cr, i) {
@@ -464,6 +491,13 @@
     if (b.dataset.taza !== undefined) { var k = +b.dataset.taza, est = +b.dataset.est; if (e.tz[k] !== est) { e.tz[k] = est; guardar(); } return; }
     if (b.dataset.d) {
       var G = grupoPorK(b.dataset.k), lista = e.d[b.dataset.k], max = G.max;
+      if (G.hoja && PADRE_HOJA[b.dataset.d]) { // opción de una línea: solo una por línea (no cuenta para el límite)
+        var padre = PADRE_HOJA[b.dataset.d], ya = lista.indexOf(b.dataset.d) >= 0;
+        HIJOS_HOJA[padre].forEach(function (h) { var j = lista.indexOf(h); if (j >= 0) lista.splice(j, 1); });
+        if (!ya) lista.push(b.dataset.d);
+        if (lista.indexOf(padre) < 0) lista.push(padre);
+        guardar(); return;
+      }
       var pos = lista.indexOf(b.dataset.d);
       if (pos >= 0) {
         lista.splice(pos, 1);
@@ -474,7 +508,7 @@
       else if (max === 1) { lista.length = 0; lista.push(b.dataset.d); }
       else if (G.soloBase && G.lista.every(function (d) { return d[0] !== b.dataset.d; })) lista.push(b.dataset.d); // opción de Dulce: no cuenta
       else if (cuentan(G, lista) < max) lista.push(b.dataset.d);
-      else { aviso2("Puedes elegir hasta " + max + ". Quita uno para cambiarlo."); return; }
+      else { aviso2(G.hoja ? "Puedes marcar hasta " + max + " descriptores principales. Quita uno para cambiarlo." : "Puedes elegir hasta " + max + ". Quita uno para cambiarlo."); return; }
       guardar();
     }
   });
