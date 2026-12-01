@@ -437,7 +437,7 @@
         (HOJA[i] || []).forEach(function (G) { html += grupo(G, e); });
         var np = palabras(e.nc[i]).length;
         html += '<div class="ev-nota-crit"><label for="nc-' + i + '">Notas de ' + e2(cr.es.toLowerCase()) + '</label>' +
-          '<input id="nc-' + i + '" type="text" data-nota="' + i + '" maxlength="120" autocomplete="off" placeholder="Hasta ' + MAX_PALABRAS + ' palabras" value="' + e2(e.nc[i] || "") + '">' +
+          '<textarea id="nc-' + i + '" data-nota="' + i + '" rows="2" maxlength="120" autocomplete="off" placeholder="Escribe tu nota (hasta ' + MAX_PALABRAS + ' palabras)">' + e2(e.nc[i] || "") + '</textarea>' +
           '<span class="nc-cont' + (np >= MAX_PALABRAS ? " lleno" : "") + '" id="nc-cont-' + i + '">' + np + '/' + MAX_PALABRAS + ' palabras</span></div>';
       } else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
     });
@@ -572,6 +572,7 @@
     var s = S(); if (ev(s).r.some(function (x) { return x >= 1; })) programarEnvio(s);
     pintar(); enviarPendientes();
   }
+  tarjeta.addEventListener("keydown", function (evn) { if (evn.target.dataset && evn.target.dataset.nota !== undefined && evn.key === "Enter") { evn.preventDefault(); return; } });
   tarjeta.addEventListener("keydown", function (evn) { if (evn.target.id === "ev-nom" && evn.key === "Enter") { evn.preventDefault(); guardarNombre(); } });
   function aviso2(t) {
     Array.prototype.forEach.call(document.querySelectorAll(".ev-aviso"), function (x) { x.remove(); }); // un aviso a la vez
