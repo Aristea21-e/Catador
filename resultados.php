@@ -25,7 +25,8 @@ if (!empty($_GET['csv'])) {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // para que Excel lea bien las tildes
     fputcsv($out, array_merge(['Tarea', 'Formato', 'Mesa', 'Muestra', 'Café', 'Catador'], $CRIT, ['Tazas', 'No uniformes', 'Defectuosas', 'Puntaje', 'Estado',
-        'Nivel de tueste', 'Fragancia', 'Aroma', 'Sabor', 'Post gusto (sabores básicos)', 'Tipo de acidez', 'Cuerpo y sensación en boca', 'Notas', 'Actualizado']));
+        'Nivel de tueste', 'Fragancia', 'Aroma', 'Sabor', 'Post gusto (sabores básicos)', 'Gustos predominantes', 'Tipo de acidez', 'Cuerpo y sensación en boca', 'Notas'],
+        array_map(function ($c) { return "Notas $c"; }, $CRIT), ['Actualizado']));
     foreach ($filas as $e) {
         $falta = count(array_filter($e['r'], function ($v) { return $v === null; }));
         fputcsv($out, array_merge(
@@ -33,9 +34,11 @@ if (!empty($_GET['csv'])) {
             array_map(function ($v) { return $v === null ? '' : $v; }, $e['r']),
             [count($e['tz']), $e['no_uniformes'], $e['defectuosas'], $e['puntaje'] === null ? '' : number_format($e['puntaje'], 2, '.', ''),
              $e['completa'] ? 'Completa' : "Faltan $falta",
-             implode(', ', $e['d']['tu'] ?? []), implode(', ', array_unique(array_merge($e['d']['fr'], $e['d']['fx'] ?? []))), implode(', ', array_unique(array_merge($e['d']['ar'], $e['d']['fc'] ?? []))), implode(', ', array_unique(array_merge($e['d']['sa'], $e['d']['sc'] ?? []))), implode(', ', $e['d']['pg']),
+             implode(', ', $e['d']['tu'] ?? []), implode(', ', array_unique(array_merge($e['d']['fr'], $e['d']['fx'] ?? []))), implode(', ', array_unique(array_merge($e['d']['ar'], $e['d']['fc'] ?? []))), implode(', ', array_unique(array_merge($e['d']['sa'], $e['d']['sc'] ?? []))), implode(', ', $e['d']['pg']), implode(', ', $e['d']['gp'] ?? []),
              implode(', ', junta($e['d']['ac'], $e['d']['ax'] ?? [])), implode(', ', junta($e['d']['bo'], $e['d']['mc'] ?? [])),
-             $e['n'] ?? '', date('d/m/Y H:i', strtotime($e['actualizado']))]));
+             $e['n'] ?? ''],
+            array_map(function ($i) use ($e) { return $e['nc'][$i] ?? ''; }, range(0, 7)),
+            [date('d/m/Y H:i', strtotime($e['actualizado']))]));
     }
     fclose($out);
     exit;

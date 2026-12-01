@@ -470,3 +470,13 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
 .ev-quien { flex-wrap: wrap; }
 .ev-quien-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .ev-link.armed { background: var(--cherry); border-color: var(--cherry); color: #fff; }
+
+/* Formato 1–15: nota corta por criterio (hasta 10 palabras) */
+.ev-nota-crit { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; margin: 4px 0 12px; }
+.ev-nota-crit label { grid-column: 1 / -1; font-size: 13px; font-weight: 800; color: var(--accent-ink); }
+.ev-nota-crit input { min-width: 0; font: 15px var(--body); min-height: 42px; padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
+.ev-nota-crit input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.nc-cont { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.nc-cont.lleno { color: var(--cherry); }
+.desc-chip .desc-nom { hyphens: auto; -webkit-hyphens: auto; }
+.desc-chip.hijo .desc-nom { font-size: 12px; }

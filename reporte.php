@@ -242,7 +242,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
     $titLote = 'Lote [' . ($dat['lote'] ?? '—') . '] ' . ($x['cafe'] !== '' ? $x['cafe'] : 'Muestra ' . $x['cod']) . (!empty($dat['codigo']) ? ' - ' . $dat['codigo'] : '');
     $notasD = [
         'Fragancia' => juntar($completas, ['fr', 'fx']), 'Aroma' => juntar($completas, ['ar', 'fc']), 'Sabor' => juntar($completas, ['sa', 'sc']),
-        'Post gusto' => juntar($completas, ['pg']), 'Acidez' => juntar($completas, ['ac', 'ax']), 'Cuerpo' => juntar($completas, ['bo', 'mc']),
+        'Post gusto' => juntar($completas, ['pg']), 'Gustos predominantes' => juntar($completas, ['gp']), 'Acidez' => juntar($completas, ['ac', 'ax']), 'Cuerpo' => juntar($completas, ['bo', 'mc']),
         'Tueste' => juntar($completas, ['tu']),
     ];
     $libres = array_filter(array_map(function ($e) { return trim((string) ($e['n'] ?? '')); }, $completas));
@@ -278,6 +278,12 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
         foreach (['Fragancia', 'Aroma', 'Sabor', 'Post gusto', 'Acidez', 'Cuerpo'] as $t) if ($notasD[$t]) $partes[] = $t . ': ' . implode(', ', array_slice(array_keys($notasD[$t]), 0, 3));
         echo $partes ? 'Notas: ' . h(implode('. ', $partes)) . '.' : '<span class="sinev">Sin notas</span>';
         foreach ($completas as $e) if (trim((string) ($e['n'] ?? '')) !== '') echo '<br><b>' . h($e['nombre']) . ':</b> ' . h($e['n']);
+        // notas por criterio (formato 1–15)
+        foreach ($completas as $e) {
+            $nn = [];
+            foreach (($e['nc'] ?? []) as $i => $t) if (trim((string) $t) !== '') $nn[] = '<i>' . h($CRIT[$i] ?? '') . ':</i> ' . h($t);
+            if ($nn) echo '<br><b>' . h($e['nombre']) . ':</b> ' . implode(' · ', $nn);
+        }
       ?></td>
     </tr>
   </table>

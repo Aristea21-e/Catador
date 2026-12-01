@@ -44,9 +44,17 @@ $tz = array_slice(array_map('intval', is_array($ev['tz'] ?? null) ? $ev['tz'] : 
 while (count($tz) < $nTazas) $tz[] = 0;
 foreach ($tz as $t) if ($t < 0 || $t > 2) falla('Estado de taza inválido');
 $desc = [];
-foreach (['tu', 'fr', 'ar', 'sa', 'pg', 'ac', 'bo', 'fx', 'fc', 'sc', 'ax', 'mc'] as $k) {
+foreach (['tu', 'fr', 'ar', 'sa', 'pg', 'ac', 'bo', 'fx', 'fc', 'sc', 'ax', 'mc', 'gp'] as $k) {
     $lista = is_array($ev['d'][$k] ?? null) ? $ev['d'][$k] : [];
-    $desc[$k] = array_values(array_slice(array_map(function ($x) { return mb_substr((string) $x, 0, 40); }, $lista), 0, $k === 'pg' ? 15 : 5)); // post gusto: 2 básicos + opciones de Dulce
+    // la hoja del formato 1–15 permite marcar todos los que apliquen; gustos predominantes, 2
+    $desc[$k] = array_values(array_slice(array_unique(array_map(function ($x) { return mb_substr((string) $x, 0, 40); }, $lista)), 0, $k === 'gp' ? 2 : 25));
+}
+// Notas por criterio (formato 1–15): hasta 10 palabras cada una
+$nc = [];
+for ($i = 0; $i < 8; $i++) {
+    $t = trim((string) ($ev['nc'][$i] ?? ''));
+    $w = preg_split('/\s+/u', $t, -1, PREG_SPLIT_NO_EMPTY);
+    $nc[] = mb_substr(implode(' ', array_slice($w ?: [], 0, 10)), 0, 120);
 }
 
 $completa = !in_array(null, $r, true);
@@ -57,7 +65,7 @@ $registro = [
     'mesa' => $mesaNum, 'muestra' => str_pad((string) ($iMuestra + 1), 3, '0', STR_PAD_LEFT), 'im' => $iMuestra,
     'cafe' => (string) ($mesa['muestras'][$iMuestra] ?? ''),
     'catador' => $catador, 'nombre' => $nombre, 'actualizado' => date('c'),
-    'r' => $r, 'tz' => $tz, 'd' => $desc, 'n' => mb_substr(trim((string) ($ev['n'] ?? '')), 0, 300), 'completa' => $completa,
+    'r' => $r, 'tz' => $tz, 'd' => $desc, 'n' => mb_substr(trim((string) ($ev['n'] ?? '')), 0, 300), 'nc' => $nc, 'completa' => $completa,
     'no_uniformes' => $u, 'defectuosas' => $def,
     'puntaje' => $completa ? cva_puntaje($r, $u, $def, cva_escala($tarea)) : null, 'escala' => cva_escala($tarea),
 ];

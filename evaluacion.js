@@ -109,6 +109,10 @@
     if (n.length) HIJOS[d[0]] = n;
   });
   function grupoPorK(k) {
+    if (escala() === 15) {
+      var h = []; Object.keys(HOJA).forEach(function (i) { h = h.concat(HOJA[i]); });
+      var g = h.filter(function (x) { return x.k === k; })[0]; if (g) return g;
+    }
     var todos = Object.keys(GRUPOS).map(function (i) { return GRUPOS[i]; }).concat(Object.keys(EXTRA15).map(function (i) { return EXTRA15[i]; }));
     return todos.filter(function (g) { return g.k === k; })[0];
   }
@@ -152,6 +156,36 @@
     HIJOS_K[x[0]] = hijos;
   });
 
+  /* Formato 1–15 (hoja SCA "Formato Descriptivo"): solo los descriptores que la hoja permite marcar, en su orden.
+     Fragancia, aroma, sabor y post gusto usan la misma lista; post gusto suma los gustos predominantes (2). */
+  var HOJA_ATRIB = [
+    ["Floral", "🌸"],
+    ["Afrutado", "🍓", [["Bayas", "🫐"], ["Frutas deshidratadas", "🍇"], ["Cítricos", "🍊"]]],
+    ["Ácido/Fermentado", "🧪", [["Ácido", "🍋"], ["Fermentado", "🍷"]]],
+    ["Verde/Vegetal", "🌿"],
+    ["Otra", "🗂️", [["Químico", "⚗️"], ["Humedad/Tierra", "🍄"], ["Madera", "🪵"]]],
+    ["Tostado", "🔥", [["Cereal", "🌾"], ["Quemado", "💨"], ["Tabaco", "🍂"]]],
+    ["Nueces/Cacao", "🌰", [["Nueces", "🥜"], ["Cacao", "🍫"]]],
+    ["Especias", "🌶️"],
+    ["Dulce", "🍬", [["Vainilla", "🍦"], ["Azúcar morena", "🍮"]]]
+  ];
+  var HOJA_GUSTOS = [["Salado", "🧂"], ["Amargo", "☕"], ["Ácido", "🍋"], ["Umami", "🍄"], ["Dulce", "🍭"]];
+  var HOJA_BOCA = [["Áspero", "🪨", null, "arenoso, rugoso, raspaso"], ["Aceitoso", "🫒", null, "untuoso, cremoso"],
+                   ["Suave", "🎀", null, "aterciopelado, sedoso, almibarado"], ["Metálico", "🔩"], ["Deja seca la boca", "🍵", null, "astringente"]];
+  var HOJA = { // índice del criterio -> grupos que van debajo de él
+    0: [{ k: "fr", titulo: "Fragancia · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB }],
+    1: [{ k: "ar", titulo: "Aroma · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB }],
+    2: [{ k: "sa", titulo: "Sabor · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB }],
+    3: [{ k: "pg", titulo: "Post gusto · Descriptores", max: 0, tipo: "cva", lista: HOJA_ATRIB },
+        { k: "gp", titulo: "Gustos predominantes", max: 2, tipo: "cva", lista: HOJA_GUSTOS }],
+    6: [{ k: "bo", titulo: "Sensación en boca · Descriptores", max: 0, tipo: "cva", lista: HOJA_BOCA }]
+  };
+  var HIJOS_HOJA = {};
+  HOJA_ATRIB.forEach(function (d) { if (d[2]) HIJOS_HOJA[d[0]] = d[2].map(function (h) { return h[0]; }); });
+  HOJA_ATRIB.concat(HOJA_GUSTOS, HOJA_BOCA).forEach(function (d) { (d[2] || []).forEach(function (h) { if (!ICONO[h[0]]) ICONO[h[0]] = h[1]; }); if (!ICONO[d[0]]) ICONO[d[0]] = d[1]; });
+  var MAX_PALABRAS = 10; // notas por criterio
+  function palabras(t) { return String(t || "").trim().split(/\s+/).filter(Boolean); }
+
   function e2(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   /* ---------- Datos de la evaluación (se guardan dentro de la muestra) ---------- */
@@ -176,7 +210,8 @@
     var n = window.cvaTazas && idx >= 0 ? window.cvaTazas(idx) : MAX_CUPS; // tazas de esta muestra
     while (s.ev.tz.length < n) s.ev.tz.push(0);
     s.ev.tz.length = n;
-    ["tu", "fr", "ar", "sa", "pg", "ac", "bo", "fx", "fc", "sc", "ax", "mc"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
+    if (!Array.isArray(s.ev.nc)) s.ev.nc = ["", "", "", "", "", "", "", ""];
+    ["tu", "fr", "ar", "sa", "pg", "ac", "bo", "fx", "fc", "sc", "ax", "mc", "gp"].forEach(function (k) { if (!Array.isArray(s.ev.d[k])) s.ev.d[k] = []; });
     return s.ev;
   }
   function completa(e) { var max = escala(); return e.r.every(function (v) { return v >= 1 && v <= max; }); }
@@ -328,7 +363,8 @@
   }
   function grupo(G, e) {
     var elegidos = e.d[G.k], n = cuentan(G, elegidos);
-    var cuenta = G.max === 1 ? "Elige uno" : "Hasta " + G.max + " · " + n + " elegido" + (n === 1 ? "" : "s");
+    var cuenta = G.max === 1 ? "Elige uno" : G.max === 0 ? "Marca los que apliquen · " + n + " marcado" + (n === 1 ? "" : "s")
+      : "Hasta " + G.max + " · " + n + " elegido" + (n === 1 ? "" : "s");
     var html = '<details class="desc-grupo"' + (elegidos.length ? "" : "") + '><summary><span class="desc-tit">' + e2(G.titulo) + '</span>' +
       '<span class="desc-cuenta">' + cuenta + '</span>' +
       '<span class="desc-resumen">' + elegidos.map(function (d) { return '<span>' + (ICONO[d] || "") + " " + e2(d) + '</span>'; }).join("") + '</span></summary><div class="desc-cuerpo">';
@@ -370,10 +406,15 @@
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
       html += '<div class="ev-crit"><div class="ev-cab"><span>' + e2(cr.es) + '</span><b class="' + (v ? "" : "vacio") + '">' + (v ? fmtNota(v) : "—") + '</b></div>' + termometro(i, v) + '</div>';
-      if (escala() === 15 && FUSION[i]) html += grupo(FUSION[i], e);
-      else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
+      if (escala() === 15) {
+        (HOJA[i] || []).forEach(function (G) { html += grupo(G, e); });
+        var np = palabras(e.nc[i]).length;
+        html += '<div class="ev-nota-crit"><label for="nc-' + i + '">Notas de ' + e2(cr.es.toLowerCase()) + '</label>' +
+          '<input id="nc-' + i + '" type="text" data-nota="' + i + '" maxlength="120" autocomplete="off" placeholder="Hasta ' + MAX_PALABRAS + ' palabras" value="' + e2(e.nc[i] || "") + '">' +
+          '<span class="nc-cont' + (np >= MAX_PALABRAS ? " lleno" : "") + '" id="nc-cont-' + i + '">' + np + '/' + MAX_PALABRAS + ' palabras</span></div>';
+      } else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
     });
-    html += '<div class="ev-notas"><label for="ev-notas">Notas de la catación <span>(opcional)</span></label>' +
+    if (escala() !== 15) html += '<div class="ev-notas"><label for="ev-notas">Notas de la catación <span>(opcional)</span></label>' +
       '<textarea id="ev-notas" maxlength="300" rows="2" placeholder="Ej. Frutos secos, fondo a algarrobina, final largo">' + e2(e.n || "") + '</textarea></div>';
     html += '<div class="ev-tazas"><h3>Tazas de la muestra (' + e.tz.length + ')</h3>' +
       '<p class="sub">Elige el estado de cada taza. No uniforme resta 2 puntos y defectuosa resta 4.</p><div class="taza-lista">' +
@@ -426,9 +467,10 @@
       var pos = lista.indexOf(b.dataset.d);
       if (pos >= 0) {
         lista.splice(pos, 1);
-        var mapa = escala() === 15 && HIJOS_K[b.dataset.k] ? HIJOS_K[b.dataset.k] : HIJOS;
+        var mapa = escala() === 15 ? HIJOS_HOJA : HIJOS;
         (mapa[b.dataset.d] || []).forEach(function (h) { var j = lista.indexOf(h); if (j >= 0) lista.splice(j, 1); }); // al quitar el atributo se quitan sus opciones
       }
+      else if (max === 0) lista.push(b.dataset.d); // la hoja no pone límite
       else if (max === 1) { lista.length = 0; lista.push(b.dataset.d); }
       else if (G.soloBase && G.lista.every(function (d) { return d[0] !== b.dataset.d; })) lista.push(b.dataset.d); // opción de Dulce: no cuenta
       else if (cuentan(G, lista) < max) lista.push(b.dataset.d);
@@ -438,6 +480,15 @@
   });
   // Notas libres: se guardan sin volver a pintar la tarjeta (para no perder lo que se escribe)
   tarjeta.addEventListener("input", function (evn) {
+    if (evn.target.dataset.nota !== undefined) {
+      var i = +evn.target.dataset.nota, t = evn.target.value, w = palabras(t);
+      if (w.length > MAX_PALABRAS) { t = w.slice(0, MAX_PALABRAS).join(" "); evn.target.value = t; aviso2("Máximo " + MAX_PALABRAS + " palabras por nota."); }
+      var s0 = S(); ev(s0).nc[i] = t.slice(0, 120);
+      var n = Math.min(MAX_PALABRAS, palabras(t).length), c = document.getElementById("nc-cont-" + i);
+      if (c) { c.textContent = n + "/" + MAX_PALABRAS + " palabras"; c.classList.toggle("lleno", n >= MAX_PALABRAS); }
+      persist(); programarEnvio(s0);
+      return;
+    }
     if (evn.target.id !== "ev-notas") return;
     var s = S(); ev(s).n = evn.target.value.slice(0, 300); persist(); programarEnvio(s);
   });
@@ -489,6 +540,7 @@
   }
   tarjeta.addEventListener("keydown", function (evn) { if (evn.target.id === "ev-nom" && evn.key === "Enter") { evn.preventDefault(); guardarNombre(); } });
   function aviso2(t) {
+    Array.prototype.forEach.call(document.querySelectorAll(".ev-aviso"), function (x) { x.remove(); }); // un aviso a la vez
     var d = document.createElement("div");
     d.className = "ev-aviso"; d.setAttribute("role", "status"); d.textContent = t;
     document.body.append(d); setTimeout(function () { d.remove(); }, 3000);
