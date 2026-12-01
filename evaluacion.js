@@ -436,7 +436,7 @@
       if (escala() === 15) {
         (HOJA[i] || []).forEach(function (G) { html += grupo(G, e); });
         var np = palabras(e.nc[i]).length;
-        html += '<div class="ev-nota-crit"><label for="nc-' + i + '">Notas de ' + e2(cr.es.toLowerCase()) + '</label>' +
+        if (cr.es !== "Dulzor") html += '<div class="ev-nota-crit"><label for="nc-' + i + '">Notas de ' + e2(cr.es.toLowerCase()) + '</label>' +
           '<textarea id="nc-' + i + '" data-nota="' + i + '" rows="2" maxlength="120" autocomplete="off" placeholder="Escribe tu nota (hasta ' + MAX_PALABRAS + ' palabras)">' + e2(e.nc[i] || "") + '</textarea>' +
           '<span class="nc-cont' + (np >= MAX_PALABRAS ? " lleno" : "") + '" id="nc-cont-' + i + '">' + np + '/' + MAX_PALABRAS + ' palabras</span></div>';
       } else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
