@@ -487,3 +487,18 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
 .ev-nota-crit textarea { min-width: 0; width: 100%; font: 15px/1.35 var(--body); padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); resize: none; }
 .ev-nota-crit textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .ev-nota-crit .nc-cont { justify-self: end; }
+/* Confirmar evaluación */
+.ev-confirmar { margin-top: 18px; padding: 16px; border-radius: 14px; background: var(--accent-soft); display: grid; gap: 10px; }
+.ev-confirmar .sub { margin: 0; }
+.ev-conf-btn { width: 100%; min-height: 52px; font-size: 17px; }
+.ev-conf-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ev-conf-pregunta { margin: 0; line-height: 1.45; }
+.ev-conf-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.ev-conf-btns button { min-height: 50px; }
+.ev-confirmada { margin: 8px 0 12px; padding: 12px 14px; border-radius: 12px; background: #e6f4ea; color: #1e6b34; font-weight: 700; }
+.ev-confirmada span { margin-right: 4px; }
+.ev-card.bloqueada .termo, .ev-card.bloqueada .termo-nums button, .ev-card.bloqueada .termo-fino button,
+.ev-card.bloqueada .desc-chip, .ev-card.bloqueada .taza-op, .ev-card.bloqueada .tueste-fila button { pointer-events: none; }
+.ev-card.bloqueada .termo, .ev-card.bloqueada .termo-nums, .ev-card.bloqueada .termo-fino, .ev-card.bloqueada .taza-op:not(.sel), .ev-card.bloqueada .tueste-fila button:not(.sel) { opacity: .6; }
+.ev-card.bloqueada textarea { background: var(--bg, #f6f5f8); }
+.ev-conf-no { background: var(--surface, #fff); border: 1.5px solid var(--line); color: var(--ink); border-radius: 12px; font-weight: 700; }

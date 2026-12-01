@@ -97,7 +97,11 @@
   }
   function estadoMuestra(s0) {
     if (!s0) return { tipo: "nada", txt: "Sin empezar" };
-    if (s0.cups && s0.cups.length) { var r = result(s0); return { tipo: "ok", txt: fmt(r.score), score: r.score }; }
+    if (s0.cups && s0.cups.length) {
+      var r = result(s0);
+      if (s0.ev && !s0.ev.ok) return { tipo: "va", txt: "Por confirmar", score: r.score }; // completa pero aún no confirmada
+      return { tipo: "ok", txt: fmt(r.score), score: r.score };
+    }
     var faltan = s0.ev ? s0.ev.r.filter(function (v) { return !(v >= 1); }).length : 8;
     return faltan < 8 ? { tipo: "va", txt: "Faltan " + faltan } : { tipo: "nada", txt: "Sin empezar" };
   }
@@ -207,13 +211,13 @@
     if (!prev || prev.sig !== firma(m, t) || !prev.samples) return { tipo: "nada", txt: "Sin empezar", meta: "Sin empezar" };
     if (n === 1) {
       var e1 = estadoMuestra(prev.samples[0]);
-      e1.meta = e1.tipo === "ok" ? "Evaluada · puntaje " + e1.txt : e1.tipo === "va" ? e1.txt + " criterios · continuar" : "Sin empezar";
+      e1.meta = e1.tipo === "ok" ? "Evaluada · puntaje " + e1.txt : e1.tipo === "va" ? (e1.txt === "Por confirmar" ? "Completa · falta confirmar" : e1.txt + " criterios · continuar") : "Sin empezar";
       return e1;
     }
     var ok = 0, va = 0;
     prev.samples.slice(0, n).forEach(function (s0) { var e = estadoMuestra(s0); if (e.tipo === "ok") ok++; else if (e.tipo === "va") va++; });
-    if (ok === n) return { tipo: "ok", txt: n + "/" + n, meta: "Las " + n + " muestras evaluadas" };
-    if (ok || va) return { tipo: "va", txt: ok + "/" + n, meta: ok + " de " + n + " evaluadas · continuar" };
+    if (ok === n) return { tipo: "ok", txt: n + "/" + n, meta: "Las " + n + " muestras confirmadas" };
+    if (ok || va) return { tipo: "va", txt: ok + "/" + n, meta: ok + " de " + n + " confirmadas · continuar" };
     return { tipo: "nada", txt: "Sin empezar", meta: "Sin empezar" };
   }
 

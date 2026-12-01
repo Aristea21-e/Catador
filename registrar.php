@@ -60,6 +60,9 @@ for ($i = 0; $i < 8; $i++) {
 }
 
 $completa = !in_array(null, $r, true);
+// Solo se guarda la evaluación confirmada por el catador; después ya no se puede cambiar.
+if (empty($in['ev']['ok'])) falla('Confirma la evaluación para guardarla');
+if (!$completa) falla('Faltan criterios por calificar');
 $u = count(array_filter($tz, function ($t) { return $t === 1; }));
 $def = count(array_filter($tz, function ($t) { return $t === 2; }));
 $registro = [
@@ -68,10 +71,14 @@ $registro = [
     'cafe' => (string) ($mesa['muestras'][$iMuestra] ?? ''),
     'catador' => $catador, 'nombre' => $nombre, 'actualizado' => date('c'),
     'r' => $r, 'tz' => $tz, 'd' => $desc, 'n' => mb_substr(trim((string) ($ev['n'] ?? '')), 0, 300), 'nc' => $nc, 'completa' => $completa,
-    'no_uniformes' => $u, 'defectuosas' => $def,
+    'no_uniformes' => $u, 'defectuosas' => $def, 'confirmada' => true,
     'puntaje' => $completa ? cva_puntaje($r, $u, $def, cva_escala($tarea)) : null, 'escala' => cva_escala($tarea),
 ];
-cva_con_evaluaciones(function (&$todas) use ($registro) {
-    $todas[$registro['tarea'] . '|' . $registro['mesa'] . '|' . $registro['im'] . '|' . $registro['catador']] = $registro;
+$previa = null;
+cva_con_evaluaciones(function (&$todas) use (&$registro, &$previa) {
+    $k = $registro['tarea'] . '|' . $registro['mesa'] . '|' . $registro['im'] . '|' . $registro['catador'];
+    if (!empty($todas[$k]['confirmada'])) { $previa = $todas[$k]; return false; } // ya confirmada: no se toca
+    $todas[$k] = $registro;
 });
+if ($previa) responder(200, ['ok' => true, 'ya' => true, 'actualizado' => $previa['actualizado'], 'puntaje' => $previa['puntaje']]);
 responder(200, ['ok' => true, 'actualizado' => $registro['actualizado'], 'puntaje' => $registro['puntaje']]);

@@ -33,7 +33,7 @@ if (!empty($_GET['csv'])) {
             [trim($e['tipo'] . ' ' . $e['detalle']), (($e['escala'] ?? 9) == 15 ? 'Descriptive Form (1–15)' : 'SCA Score Calculator (1–9)'), $e['mesa'], $e['muestra'], $e['cafe'], $e['nombre']],
             array_map(function ($v) { return $v === null ? '' : $v; }, $e['r']),
             [count($e['tz']), $e['no_uniformes'], $e['defectuosas'], $e['puntaje'] === null ? '' : number_format($e['puntaje'], 2, '.', ''), cva_calidad($e['puntaje']),
-             $e['completa'] ? 'Completa' : "Faltan $falta",
+             !empty($e['confirmada']) ? 'Confirmada' : ($e['completa'] ? 'Sin confirmar' : "Faltan $falta"),
              implode(', ', $e['d']['tu'] ?? []), implode(', ', array_unique(array_merge($e['d']['fr'], $e['d']['fx'] ?? []))), implode(', ', array_unique(array_merge($e['d']['ar'], $e['d']['fc'] ?? []))), implode(', ', array_unique(array_merge($e['d']['sa'], $e['d']['sc'] ?? []))), implode(', ', $e['d']['pg']), implode(', ', $e['d']['gp'] ?? []),
              implode(', ', junta($e['d']['ac'], $e['d']['ax'] ?? [])), implode(', ', junta($e['d']['bo'], $e['d']['mc'] ?? [])),
              $e['n'] ?? ''],

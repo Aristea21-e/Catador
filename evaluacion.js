@@ -257,6 +257,7 @@
   var estado = { tipo: "", txt: "" }, temporizador = null, enviando = false;
   function programarEnvio(s) {
     if (!config.clave) return;
+    if (!ev(s).ok) { ponerEstado("", "Borrador en este celular. Al terminar, confirma para guardarla."); return; } // solo se guarda lo confirmado
     var partes = config.clave.split("|"), im = samples.indexOf(s);
     var k = config.clave + "#" + im;
     pendientes[k] = { tarea: partes[0], mesa: partes.slice(1).join("|"), muestra: im, ev: JSON.parse(JSON.stringify(ev(s))) };
@@ -266,7 +267,8 @@
   }
   function enviarPendientes() {
     if (enviando) return;
-    var claves = Object.keys(pendientes); if (!claves.length) return;
+    Object.keys(pendientes).forEach(function (k) { if (!pendientes[k].ev || !pendientes[k].ev.ok) delete pendientes[k]; }); // borradores antiguos: no se envían
+    var claves = Object.keys(pendientes); if (!claves.length) { lsSet("cva-pendientes", pendientes); return; }
     if (!yo.nombre) { ponerEstado("aviso", "Escribe el nombre del evaluador arriba para guardar la evaluación."); return; }
     enviando = true;
     var k = claves[0], p = pendientes[k];
@@ -280,7 +282,7 @@
         lsSet("cva-pendientes", pendientes);
         if (res.ok) {
           var h = new Date(res.actualizado).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
-          ponerEstado("ok", "Guardado en el servidor · " + h);
+          ponerEstado("ok", "Confirmada y guardada en el servidor · " + h);
           if (Object.keys(pendientes).length) enviarPendientes();
         } else ponerEstado("error", "No se guardó: " + (res.error || "error desconocido"));
       })
@@ -409,8 +411,12 @@
     return html + '</div></details>';
   }
   var abiertos = {};
+  function bloqueada() { return !!ev(S()).ok; }
+  var confirmando = false;
   function pintar() {
-    var s = S(), e = ev(s);
+    var s = S(), e = ev(s), lock = !!e.ok;
+    if (lock) confirmando = false;
+    tarjeta.classList.toggle("bloqueada", lock);
     var faltan = e.r.filter(function (v) { return !(v >= 1); }).length;
     var quien = (!yo.nombre || editarNombre)
       ? '<div class="ev-nombre"><label for="ev-nom">Nombre del evaluador</label><p class="sub">Así queda registrada la evaluación en los resultados y el reporte.</p>' +
@@ -423,12 +429,13 @@
       '<p class="sub">Califica una sola vez el café de esta muestra. ' + (escala() === 15
         ? 'Descriptive Form: 1 bajo · 8 medio · 15 alto.'
         : '1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.') + '</p>' +
-      '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(estado.txt) + '</p>' +
+      (lock ? '<p class="ev-confirmada"><span aria-hidden="true">✓</span> Evaluación confirmada' + (e.okAt ? " el " + e2(new Date(e.okAt).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" })) : "") + ' · Ya no se puede editar.</p>' : "") +
+      '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(lock && !estado.txt ? "Confirmada" : estado.txt) + '</p>' +
       (function () {
         var fo = faltanOpciones(e);
         return fo.length ? '<p class="ev-falta">Falta elegir la opción de: ' + fo.map(function (x) { return e2(x[0]) + " (" + e2(x[1].toLowerCase()) + ")"; }).join(", ") + '.</p>' : "";
       })() +
-      '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. El puntaje se actualiza al instante.") + '</p>' +
+      (lock ? "" : '<p class="ev-falta' + (faltan ? "" : " ok") + '">' + (faltan ? "Faltan " + faltan + " de 8 criterios para calcular el puntaje." : "Evaluación completa. Revísala y confirma al final.") + '</p>') +
       (escala() === 15 ? tueste(e) : "");
     CRITERIA.forEach(function (cr, i) {
       var v = e.r[i];
@@ -437,12 +444,12 @@
         (HOJA[i] || []).forEach(function (G) { html += grupo(G, e); });
         var np = palabras(e.nc[i]).length;
         if (cr.es !== "Dulzor") html += '<div class="ev-nota-crit"><label for="nc-' + i + '">Notas de ' + e2(cr.es.toLowerCase()) + '</label>' +
-          '<textarea id="nc-' + i + '" data-nota="' + i + '" rows="2" maxlength="120" autocomplete="off" placeholder="Escribe tu nota (hasta ' + MAX_PALABRAS + ' palabras)">' + e2(e.nc[i] || "") + '</textarea>' +
+          '<textarea id="nc-' + i + '" data-nota="' + i + '"' + (lock ? " readonly" : "") + ' rows="2" maxlength="120" autocomplete="off" placeholder="Escribe tu nota (hasta ' + MAX_PALABRAS + ' palabras)">' + e2(e.nc[i] || "") + '</textarea>' +
           '<span class="nc-cont' + (np >= MAX_PALABRAS ? " lleno" : "") + '" id="nc-cont-' + i + '">' + np + '/' + MAX_PALABRAS + ' palabras</span></div>';
       } else if (GRUPOS[i]) html += grupo(GRUPOS[i], e);
     });
     if (escala() !== 15) html += '<div class="ev-notas"><label for="ev-notas">Notas de la catación <span>(opcional)</span></label>' +
-      '<textarea id="ev-notas" maxlength="300" rows="2" placeholder="Ej. Frutos secos, fondo a algarrobina, final largo">' + e2(e.n || "") + '</textarea></div>';
+      '<textarea id="ev-notas"' + (lock ? " readonly" : "") + ' maxlength="300" rows="2" placeholder="Ej. Frutos secos, fondo a algarrobina, final largo">' + e2(e.n || "") + '</textarea></div>';
     html += '<div class="ev-tazas"><h3>Tazas de la muestra (' + e.tz.length + ')</h3>' +
       '<p class="sub">Elige el estado de cada taza. No uniforme resta 2 puntos y defectuosa resta 4.</p><div class="taza-lista">' +
       e.tz.map(function (t, k) {
@@ -454,14 +461,23 @@
               '<span class="op-nom">' + o[0] + '</span><span class="op-val">' + o[1] + '</span></button>';
           }).join("") + '</div></div>';
       }).join("") + '</div></div>' +
-      '<div class="presets"><button type="button" class="danger" id="ev-vaciar">Borrar evaluación</button></div>';
+      '';
+    if (!lock) {
+      var fo2 = faltanOpciones(e), listo = !faltan && !fo2.length && !!yo.nombre;
+      html += '<div class="ev-confirmar">' + (confirmando && listo
+        ? '<p class="ev-conf-pregunta"><b>¿Confirmas esta evaluación?</b> Puntaje <b>' + fmt(result(s).score) + '</b> · ' + e2(band(result(s).score).t.split(" · ")[1] || "") +
+          '. Después de confirmar <b>no podrás editarla</b>.</p><div class="ev-conf-btns"><button type="button" class="ev-conf-no" id="ev-conf-no">Revisar</button><button type="button" class="primary" id="ev-conf-si">Sí, confirmar y guardar</button></div>'
+        : '<button type="button" class="primary ev-conf-btn" id="ev-confirmar"' + (listo ? "" : " disabled") + '>Confirmar y guardar</button>' +
+          '<p class="sub">' + (listo ? "Revisa todo antes de confirmar: luego no se puede editar." : !yo.nombre ? "Escribe tu nombre arriba para poder confirmar." : faltan ? (faltan === 1 ? "Falta 1 criterio por calificar para poder confirmar." : "Faltan " + faltan + " criterios por calificar para poder confirmar.") : "Elige la opción que falta en los descriptores para poder confirmar.") + '</p>') +
+        '</div><div class="presets"><button type="button" class="danger" id="ev-vaciar">Borrar evaluación</button></div>';
+    }
     tarjeta.innerHTML = html;
     Array.prototype.forEach.call(tarjeta.querySelectorAll("details.desc-grupo"), function (d, n) {
       var k = d.querySelector(".desc-chip") && d.querySelector(".desc-chip").dataset.k;
       if (abiertos[k]) d.open = true;
       d.addEventListener("toggle", function () { abiertos[k] = d.open; });
     });
-    armButton(document.getElementById("ev-vaciar"), "Borrar evaluación", function () {
+    if (!lock) armButton(document.getElementById("ev-vaciar"), "Borrar evaluación", function () {
       var s2 = S(); s2.ev = null; s2.cups = []; ev(s2); guardar();
     });
     // sin evaluación completa no hay puntaje que mostrar
@@ -470,7 +486,17 @@
   function guardar() { var s = S(); sincronizar(s); persist(); programarEnvio(s); openDetail(); }
 
   /* ---------- Interacción ---------- */
+  function confirmar() {
+    var s = S(), e = ev(s);
+    if (e.ok) return;
+    if (!yo.nombre) { aviso2("Escribe el nombre del evaluador."); return; }
+    if (!completa(e) || faltanOpciones(e).length) { confirmando = false; pintar(); return; }
+    e.ok = true; e.okAt = new Date().toISOString(); confirmando = false;
+    sincronizar(s); persist(); programarEnvio(s); openDetail();
+    aviso2("Evaluación confirmada. Se está guardando en el servidor.");
+  }
   function fijar(i, v) {
+    if (bloqueada()) return;
     var e = ev(S()); v = cuarto(Math.min(escala(), Math.max(1, v)));
     if (e.r[i] === v) return;
     e.r[i] = v; guardar();
@@ -485,6 +511,10 @@
       return;
     }
     if (b.id === "ev-nom-cambiar") { editarNombre = true; pintar(); var i = document.getElementById("ev-nom"); if (i) i.focus(); return; }
+    if (b.id === "ev-confirmar") { confirmando = true; pintar(); var q = document.getElementById("ev-conf-si"); if (q) q.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    if (b.id === "ev-conf-no") { confirmando = false; pintar(); return; }
+    if (b.id === "ev-conf-si") { confirmar(); return; }
+    if (bloqueada()) return; // confirmada: ya no se edita
     var e = ev(S());
     if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
     if (b.dataset.tueste) { e.d.tu = e.d.tu[0] === b.dataset.tueste ? [] : [b.dataset.tueste]; guardar(); return; }
@@ -514,6 +544,7 @@
   });
   // Notas libres: se guardan sin volver a pintar la tarjeta (para no perder lo que se escribe)
   tarjeta.addEventListener("input", function (evn) {
+    if (bloqueada()) return;
     if (evn.target.dataset.nota !== undefined) {
       var i = +evn.target.dataset.nota, t = evn.target.value, w = palabras(t);
       if (w.length > MAX_PALABRAS) { t = w.slice(0, MAX_PALABRAS).join(" "); evn.target.value = t; aviso2("Máximo " + MAX_PALABRAS + " palabras por nota."); }
@@ -534,7 +565,7 @@
     var max = escala(); return Math.min(max, Math.max(1, cuarto(f * max + 0.5)));
   }
   tarjeta.addEventListener("pointerdown", function (evn) {
-    var t = evn.target.closest(".termo"); if (!t) return;
+    var t = evn.target.closest(".termo"); if (!t || bloqueada()) return;
     arrastrando = +t.dataset.i; evn.preventDefault();
     fijar(arrastrando, valorDesde(t, evn.clientX));
   });
@@ -544,7 +575,7 @@
   });
   window.addEventListener("pointerup", function () { arrastrando = null; });
   tarjeta.addEventListener("keydown", function (evn) {
-    var t = evn.target.closest(".termo"); if (!t) return;
+    var t = evn.target.closest(".termo"); if (!t || bloqueada()) return;
     var i = +t.dataset.i, v = ev(S()).r[i] || Math.ceil(escala() / 2);
     if (evn.key === "ArrowRight" || evn.key === "ArrowUp") { evn.preventDefault(); fijar(i, v + paso()); }
     else if (evn.key === "ArrowLeft" || evn.key === "ArrowDown") { evn.preventDefault(); fijar(i, v - paso()); }
@@ -569,7 +600,6 @@
     v = v.trim().slice(0, 60);
     if (!v) { aviso2("Escribe el nombre del evaluador."); return; }
     yo.nombre = v; lsSet("cva-catador", yo); editarNombre = false;
-    var s = S(); if (ev(s).r.some(function (x) { return x >= 1; })) programarEnvio(s);
     pintar(); enviarPendientes();
   }
   tarjeta.addEventListener("keydown", function (evn) { if (evn.target.dataset && evn.target.dataset.nota !== undefined && evn.key === "Enter") { evn.preventDefault(); return; } });
