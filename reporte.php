@@ -147,7 +147,8 @@ body { margin: 0; background: #eceaf0; color: #222; font: 12px/1.35 Helvetica, A
 h2 { font-size: 15px; margin: 18px 0 6px; }
 .res { width: 100%; border-collapse: collapse; font-size: 11px; }
 .res td { background: #e5e5e5; padding: 4px 6px; border-bottom: 2px solid #fff; }
-.res td.n { text-align: right; width: 48px; }
+.res td.n { text-align: center; width: 92px; white-space: nowrap; vertical-align: middle; }
+.res td.n small { display: block; font-size: 9.5px; color: #555; }
 .crit { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
 .crit th { color: #888; font-weight: 400; padding: 3px 2px; text-align: right; border-bottom: 1px solid #ddd; }
 .crit td { padding: 4px 2px; text-align: right; border-bottom: 1px solid #222; }
@@ -260,7 +261,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
 
   <h2>Análisis sensorial - <?= h($titulo) ?> - <?= h(date('Y-m-d H:i', strtotime($ultima))) ?></h2>
   <table class="res">
-    <tr><td>Promedio</td><td class="n"><?= $nc ? num($p) . ' · ' . h(cva_calidad($p)) : '0' ?></td><td>Mín (Valor entre el promedio y el puntaje menor)</td><td class="n"><?= $nc ? num(min($puntajes) - $p) : '-0' ?></td></tr>
+    <tr><td>Promedio</td><td class="n"><?php if ($nc): ?><b><?= num($p) ?></b><small><?= h(cva_calidad($p)) ?></small><?php else: ?>0<?php endif; ?></td><td>Mín (Valor entre el promedio y el puntaje menor)</td><td class="n"><?= $nc ? num(min($puntajes) - $p) : '-0' ?></td></tr>
     <tr><td>Máx (Valor entre el promedio y el puntaje mayor)</td><td class="n"><?= $nc ? num(max($puntajes) - $p) : '0' ?></td><td>Número de cataciones tenidas en cuenta para los resultados finales</td><td class="n"><?= $nc ?></td></tr>
   </table>
   <table class="crit">
