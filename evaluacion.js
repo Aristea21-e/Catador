@@ -265,30 +265,69 @@
     clearTimeout(temporizador); temporizador = setTimeout(enviarPendientes, 700);
     ponerEstado("va", "Guardando…");
   }
+  // Marca la muestra como guardada en el servidor (en la mesa abierta o en las mesas guardadas de este equipo).
+  function marcarGuardada(k, actualizado) {
+    var i = k.lastIndexOf("#"), clave = k.slice(0, i), im = +k.slice(i + 1);
+    if (config.clave === clave && samples[im] && samples[im].ev && samples[im].ev.ok) { samples[im].ev.srv = actualizado || true; persist(); }
+    var g = lsGet("cva-mesas-guardadas");
+    if (g && g[clave] && Array.isArray(g[clave].samples) && g[clave].samples[im] && g[clave].samples[im].ev && g[clave].samples[im].ev.ok) {
+      g[clave].samples[im].ev.srv = actualizado || true; lsSet("cva-mesas-guardadas", g);
+    }
+  }
+  // Evaluaciones confirmadas en este equipo que el servidor aún no tiene: se vuelven a enviar.
+  function reencolar() {
+    var g = lsGet("cva-mesas-guardadas") || {}, mesas = {};
+    Object.keys(g).forEach(function (c) { if (g[c] && Array.isArray(g[c].samples)) mesas[c] = g[c].samples; });
+    if (config.clave) mesas[config.clave] = samples; // la mesa abierta manda
+    Object.keys(mesas).forEach(function (c) {
+      var partes = c.split("|"); if (partes.length < 2 || !partes[0]) return;
+      mesas[c].forEach(function (s, im) {
+        var e = s && s.ev, k = c + "#" + im;
+        if (!e || !e.ok || e.srv || pendientes[k]) return;
+        pendientes[k] = { tarea: partes[0], mesa: partes.slice(1).join("|"), muestra: im, ev: JSON.parse(JSON.stringify(e)) };
+      });
+    });
+    lsSet("cva-pendientes", pendientes);
+  }
   function enviarPendientes() {
     if (enviando) return;
     Object.keys(pendientes).forEach(function (k) { if (!pendientes[k].ev || !pendientes[k].ev.ok) delete pendientes[k]; }); // borradores antiguos: no se envían
-    var claves = Object.keys(pendientes); if (!claves.length) { lsSet("cva-pendientes", pendientes); return; }
+    lsSet("cva-pendientes", pendientes);
+    var claves = Object.keys(pendientes); if (!claves.length) return;
     if (!yo.nombre) { ponerEstado("aviso", "Escribe el nombre del evaluador arriba para guardar la evaluación."); return; }
     enviando = true;
-    var k = claves[0], p = pendientes[k];
-    fetch("registrar.php", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tarea: p.tarea, mesa: p.mesa, muestra: p.muestra || 0, catador: yo.id, nombre: yo.nombre, ev: p.ev })
-    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "Respuesta inválida del servidor" }; }); })
-      .then(function (res) {
+    var errores = [];
+    (function siguiente(i) {
+      if (i >= claves.length) {
         enviando = false;
-        if (pendientes[k] === p) delete pendientes[k];
-        lsSet("cva-pendientes", pendientes);
-        if (res.ok) {
-          var h = new Date(res.actualizado).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
-          ponerEstado("ok", "Confirmada y guardada en el servidor · " + h);
-          if (Object.keys(pendientes).length) enviarPendientes();
-        } else ponerEstado("error", "No se guardó: " + (res.error || "error desconocido"));
-      })
-      .catch(function () { enviando = false; ponerEstado("aviso", "Sin conexión. Se guardará cuando vuelva la señal."); });
+        if (errores.length) ponerEstado("error", "No se guardó en el servidor: " + errores[0] + ". Se volverá a intentar sola."); // solo de la muestra abierta
+        return;
+      }
+      var k = claves[i], p = pendientes[k];
+      if (!p) { siguiente(i + 1); return; }
+      fetch("registrar.php", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tarea: p.tarea, mesa: p.mesa, muestra: p.muestra || 0, catador: yo.id, nombre: yo.nombre, ev: p.ev })
+      }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "respuesta inválida del servidor (" + r.status + ")" }; }); })
+        .then(function (res) {
+          if (res.ok) {
+            // Solo se borra de pendientes cuando el servidor la tiene.
+            if (pendientes[k] === p) delete pendientes[k];
+            lsSet("cva-pendientes", pendientes);
+            marcarGuardada(k, res.actualizado);
+            var h = new Date(res.actualizado).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
+            if (k === config.clave + "#" + current) ponerEstado("ok", "Confirmada y guardada en el servidor · " + h);
+          } else {
+            p.error = res.error || "error desconocido"; lsSet("cva-pendientes", pendientes);
+            if (k === config.clave + "#" + current) errores.push(p.error);
+          }
+          siguiente(i + 1);
+        })
+        .catch(function () { enviando = false; ponerEstado("aviso", "Sin conexión. Se guardará cuando vuelva la señal."); });
+    })(0);
   }
   window.addEventListener("online", enviarPendientes);
+  reencolar(); setTimeout(enviarPendientes, 1000);
   setInterval(function () { if (Object.keys(pendientes).length) enviarPendientes(); }, 30000);
   function ponerEstado(tipo, txt) {
     estado = { tipo: tipo, txt: txt };
@@ -430,7 +469,7 @@
         ? 'Descriptive Form: 1 bajo · 8 medio · 15 alto.'
         : '1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.') + '</p>' +
       (lock ? '<p class="ev-confirmada"><span aria-hidden="true">✓</span> Evaluación confirmada' + (e.okAt ? " el " + e2(new Date(e.okAt).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" })) : "") + ' · Ya no se puede editar.</p>' : "") +
-      '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(lock && !estado.txt ? "Confirmada" : estado.txt) + '</p>' +
+      '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(lock && !estado.txt ? (e.srv ? "Confirmada y guardada en el servidor" : "Confirmada en este equipo · pendiente de guardar en el servidor") : estado.txt) + '</p>' +
       (function () {
         var fo = faltanOpciones(e);
         return fo.length ? '<p class="ev-falta">Falta elegir la opción de: ' + fo.map(function (x) { return e2(x[0]) + " (" + e2(x[1].toLowerCase()) + ")"; }).join(", ") + '.</p>' : "";
