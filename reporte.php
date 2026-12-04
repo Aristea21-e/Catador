@@ -261,7 +261,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
 
   <h2>Análisis sensorial - <?= h($titulo) ?> - <?= h(date('Y-m-d H:i', strtotime($ultima))) ?></h2>
   <table class="res">
-    <tr><td>Promedio</td><td class="n"><?php if ($nc): ?><b><?= num($p) ?></b><small><?= h(cva_calidad($p)) ?></small><?php else: ?>0<?php endif; ?></td><td>Mín (Valor entre el promedio y el puntaje menor)</td><td class="n"><?= $nc ? num(min($puntajes) - $p) : '-0' ?></td></tr>
+    <tr><td>Promedio</td><td class="n"><?php if ($nc): ?><b><?= num($p) ?></b><?php else: ?>0<?php endif; ?></td><td>Mín (Valor entre el promedio y el puntaje menor)</td><td class="n"><?= $nc ? num(min($puntajes) - $p) : '-0' ?></td></tr>
     <tr><td>Máx (Valor entre el promedio y el puntaje mayor)</td><td class="n"><?= $nc ? num(max($puntajes) - $p) : '0' ?></td><td>Número de cataciones tenidas en cuenta para los resultados finales</td><td class="n"><?= $nc ?></td></tr>
   </table>
   <table class="crit">
