@@ -355,8 +355,8 @@
   // Descriptive Form (1–15): la barra va de amarillo (bajo) a ámbar y rojo (alto), sin cortes por rangos
   function tono(n) { return Math.round(52 - (n - 1) / 14 * 52); } // matiz HSL: 52 amarillo → 0 rojo
   function color(n, luz) { return "hsl(" + tono(n) + ", 92%, " + (luz || 50) + "%)"; }
-  // Formato 1–15: notas en cuartos de punto (1, 1.25, 1.50, 1.75, 2…). Formato 1–9: enteros.
-  function paso() { return escala() === 15 ? 0.25 : 1; }
+  // Ambos formatos (1–9 y 1–15): notas en cuartos de punto (1, 1.25, 1.50, 1.75, 2…).
+  function paso() { return 0.25; }
   function cuarto(v) { var p = paso(); return Math.round(v / p) * p; }
   function fmtNota(v) { return v % 1 ? v.toFixed(2) : String(v); }
   window.cvaFmtNota = fmtNota;
@@ -372,7 +372,7 @@
         var sel = n === base; // el color va solo en la barra
         return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel' + (v % 1 ? " frac" : "") + '" aria-pressed="true"' : "") + '>' + n + '</button>';
       }).join("") + '</div>' +
-      (v && c15 ? '<div class="termo-fino"><span>Ajuste fino</span>' + [0, 0.25, 0.5, 0.75].filter(function (q) { return base + q <= max; }).map(function (q) {
+      (v ? '<div class="termo-fino"><span>Ajuste fino</span>' + [0, 0.25, 0.5, 0.75].filter(function (q) { return base + q <= max; }).map(function (q) {
         var x = base + q;
         return '<button type="button" data-i="' + i + '" data-v="' + x + '"' + (x === v ? ' class="sel" aria-pressed="true"' : "") + '>' + fmtNota(x) + '</button>';
       }).join("") + '</div>' : "") +
