@@ -75,9 +75,11 @@ $registro = [
     'puntaje' => $completa ? cva_puntaje($r, $u, $def, cva_escala($tarea)) : null, 'escala' => cva_escala($tarea),
 ];
 $previa = null;
-cva_con_evaluaciones(function (&$todas) use (&$registro, &$previa) {
+$esAdmin = cva_es_admin();
+cva_con_evaluaciones(function (&$todas) use (&$registro, &$previa, $esAdmin) {
     $k = $registro['tarea'] . '|' . $registro['mesa'] . '|' . $registro['im'] . '|' . $registro['catador'];
-    if (!empty($todas[$k]['confirmada'])) { $previa = $todas[$k]; return false; } // ya confirmada: no se toca
+    // ya confirmada: no se toca, salvo que el admin la vuelva a catar
+    if (!empty($todas[$k]['confirmada']) && !$esAdmin) { $previa = $todas[$k]; return false; }
     $todas[$k] = $registro;
 });
 if ($previa) responder(200, ['ok' => true, 'ya' => true, 'actualizado' => $previa['actualizado'], 'puntaje' => $previa['puntaje']]);

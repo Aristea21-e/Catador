@@ -251,6 +251,8 @@
     lsSet("cva-catador", yo);
   }
   var editarNombre = false;
+  // Con sesión de admin en este navegador se puede volver a catar una muestra ya confirmada; los catadores no.
+  var ES_ADMIN = !!(window.CVA_VISTA_CATADOR || window.CVA_ADMIN);
 
   /* ---------- Guardado en el servidor (automático) ---------- */
   var pendientes = lsGet("cva-pendientes") || {}; // por tarea|mesa, por si se corta la señal
@@ -468,7 +470,8 @@
       '<p class="sub">Califica una sola vez el café de esta muestra. ' + (escala() === 15
         ? 'Descriptive Form: 1 bajo · 8 medio · 15 alto.'
         : '1 extremadamente bajo · 5 ni alto ni bajo · 9 extremadamente alto.') + '</p>' +
-      (lock ? '<p class="ev-confirmada"><span aria-hidden="true">✓</span> Evaluación confirmada' + (e.okAt ? " el " + e2(new Date(e.okAt).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" })) : "") + ' · Ya no se puede editar.</p>' : "") +
+      (lock ? '<p class="ev-confirmada"><span aria-hidden="true">✓</span> Evaluación confirmada' + (e.okAt ? " el " + e2(new Date(e.okAt).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" })) : "") + (ES_ADMIN ? '' : ' · Ya no se puede editar.') + '</p>' +
+        (ES_ADMIN ? '<p class="ev-recatar"><button type="button" class="ev-link" id="ev-recatar">Volver a catar (admin)</button> <span class="sub">Al volver a confirmar, reemplaza la evaluación guardada.</span></p>' : "") : "") +
       '<p id="ev-sync" class="ev-sync ' + estado.tipo + '">' + e2(lock && !estado.txt ? (e.srv ? "Confirmada y guardada en el servidor" : "Confirmada en este equipo · pendiente de guardar en el servidor") : estado.txt) + '</p>' +
       (function () {
         var fo = faltanOpciones(e);
@@ -553,6 +556,20 @@
     if (b.id === "ev-confirmar") { confirmando = true; pintar(); var q = document.getElementById("ev-conf-si"); if (q) q.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (b.id === "ev-conf-no") { confirmando = false; pintar(); return; }
     if (b.id === "ev-conf-si") { confirmar(); return; }
+    if (b.id === "ev-recatar") {
+      if (!ES_ADMIN) return;
+      if (!b.classList.contains("armed")) {
+        b.classList.add("armed"); b.textContent = "Toca otra vez para desbloquear y editar";
+        setTimeout(function () { b.classList.remove("armed"); b.textContent = "Volver a catar (admin)"; }, 4000);
+        return;
+      }
+      var er = ev(S()); er.ok = false; delete er.okAt; delete er.srv;
+      var kr = config.clave + "#" + current; if (pendientes[kr]) { delete pendientes[kr]; lsSet("cva-pendientes", pendientes); }
+      estado = { tipo: "", txt: "" };
+      sincronizar(S()); persist(); openDetail();
+      aviso2("Evaluación desbloqueada. Corrígela y vuelve a confirmar para reemplazar la guardada.");
+      return;
+    }
     if (bloqueada()) return; // confirmada: ya no se edita
     var e = ev(S());
     if (b.dataset.v) { fijar(+b.dataset.i, +b.dataset.v); return; }
