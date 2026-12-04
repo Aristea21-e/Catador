@@ -298,7 +298,7 @@ h2 { font-size: 15px; margin: 18px 0 6px; }
     <?php foreach ($x['ev'] as $e): ?>
     <tr><td class="izq"><?= h($e['nombre']) ?></td><?php foreach ($e['r'] as $v) echo '<td>' . ($v === null ? '—' : ($v == floor($v) ? (int) $v : num($v))) . '</td>'; ?>
       <td><?= (int) $e['no_uniformes'] ?></td><td><?= (int) $e['defectuosas'] ?></td>
-      <td><b><?= $e['puntaje'] === null ? 'Incompleta' : num($e['puntaje']) ?></b><br><small><?= h(cva_calidad($e['puntaje'])) ?></small></td><td class="izq" style="padding-left:10px"><?= h(date('Y-m-d H:i', strtotime($e['actualizado']))) ?></td></tr>
+      <td><b><?= $e['puntaje'] === null ? 'Incompleta' : num($e['puntaje']) ?></b></td><td class="izq" style="padding-left:10px"><?= h(date('Y-m-d H:i', strtotime($e['actualizado']))) ?></td></tr>
     <?php endforeach; ?>
   </table>
   <?php if (count($x['ev']) > $nc): ?><p class="ley">Las cataciones incompletas no se cuentan en el promedio.</p><?php endif; ?>
