@@ -503,3 +503,5 @@ select { min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); 
 .ev-card.bloqueada textarea { background: var(--bg, #f6f5f8); }
 .ev-conf-no { background: var(--surface, #fff); border: 1.5px solid var(--line); color: var(--ink); border-radius: 12px; font-weight: 700; }
 .ev-recatar { margin: -4px 0 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Decimales: el número siguiente se llena de izquierda a derecha según la fracción (.25 .50 .75) */
+.termo-nums button.parcial { color: var(--accent-ink); border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 0 var(--parte), transparent var(--parte) 100%); }

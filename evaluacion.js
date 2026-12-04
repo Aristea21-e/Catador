@@ -371,8 +371,11 @@
       '<span class="termo-tubo"><span class="termo-tapa" style="left:' + pct + '%"></span>' +
       (v ? '<span class="termo-marca" style="left:' + pct + '%' + (c15 ? ";border-color:" + color(v, 42) : "") + '"></span>' : "") + '</span></div>' +
       '<div class="termo-nums n' + max + '">' + nums.map(function (n) {
-        var sel = n === base; // el color va solo en la barra
-        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' + (sel ? ' class="sel' + (v % 1 ? " frac" : "") + '" aria-pressed="true"' : "") + '>' + n + '</button>';
+        var sel = n === base;
+        // Con decimales, el número siguiente se pinta en la proporción elegida (5.25 → el 6 al 25 %).
+        var parte = v && v % 1 && n === base + 1 ? Math.round((v % 1) * 100) : 0;
+        return '<button type="button" data-i="' + i + '" data-v="' + n + '"' +
+          (sel ? ' class="sel" aria-pressed="true"' : parte ? ' class="parcial" style="--parte:' + parte + '%"' : "") + '>' + n + '</button>';
       }).join("") + '</div>' +
       (v ? '<div class="termo-fino"><span>Ajuste fino</span>' + [0, 0.25, 0.5, 0.75].filter(function (q) { return base + q <= max; }).map(function (q) {
         var x = base + q;
